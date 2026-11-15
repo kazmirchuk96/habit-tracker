@@ -15,13 +15,15 @@
  * silently dropped. To store a new habit field, add a column to HABIT_HEADER
  * and handle it in both readState() and writeHabits().
  * "everyDays" (optional, positive integer) = "do this once every N days".
+ * "category" (optional string) = a category the user picked by hand; empty means
+ * "detect it automatically from the text" (done in the app, not here).
  *
  * "Settings" holds app-wide settings as key -> JSON value rows (currently only
  * "catColors": the colours the user picked for habit categories). A save that
  * carries no "settings" key leaves the tab untouched.
  */
 
-var HABIT_HEADER = ['id', 'text', 'wheel', 'createdAt', 'everyDays'];
+var HABIT_HEADER = ['id', 'text', 'wheel', 'createdAt', 'everyDays', 'category'];
 
 function doGet(e) {
   return jsonOutput(readState());
@@ -73,6 +75,7 @@ function readState() {
     };
     var every = Number(row[4]);
     if (every >= 1 && Math.floor(every) === every) habit.everyDays = every;
+    if (row[5]) habit.category = String(row[5]);
     habits.push(habit);
   }
 
@@ -131,7 +134,7 @@ function writeHabits(habits) {
   sheet.clearContents();
   var rows = [HABIT_HEADER];
   habits.forEach(function (h) {
-    rows.push([h.id, h.text, h.wheel !== false, h.createdAt || '', h.everyDays || '']);
+    rows.push([h.id, h.text, h.wheel !== false, h.createdAt || '', h.everyDays || '', h.category || '']);
   });
   sheet.getRange(1, 1, rows.length, HABIT_HEADER.length).setValues(rows);
 }
