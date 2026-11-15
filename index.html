@@ -95,6 +95,11 @@
 #habit-tracker-root .queue-text { display: block; font-size: 13px; }
 #habit-tracker-root .queue-cat { display: block; font-size: 11px; margin-top: 2px; }
 #habit-tracker-root .cat-chip { font-weight: 500; }
+#habit-tracker-root .cat-picker { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--surface-1); border: 0.5px solid var(--border-strong); }
+#habit-tracker-root .cat-picker-title { font-size: 12px; color: var(--text-secondary); margin-bottom: 10px; }
+#habit-tracker-root .cat-swatches { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 4px; }
+#habit-tracker-root .cat-swatch { width: 32px; height: 32px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; }
+#habit-tracker-root .cat-swatch.on { border-color: var(--text-primary); }
 
 #habit-tracker-root .add-habit-row { display: flex; gap: 8px; margin-bottom: 12px; }
 #habit-tracker-root .add-habit-row input { flex: 1; border: 0.5px solid var(--border); border-radius: 10px; padding: 0 14px; height: 40px; background: var(--surface-2); color: var(--text-primary); font-size: 13.5px; font-family: inherit; min-width: 0; }
@@ -290,7 +295,7 @@
   </div>
   <div id="ht-habits-list"><div class="empty-state">Завантажуємо звички з Таблиці…</div></div>
 
-  <div style="text-align:center; font-size:10px; color:var(--text-muted); opacity:0.5; margin-top:1.5rem;">build v12</div>
+  <div style="text-align:center; font-size:10px; color:var(--text-muted); opacity:0.5; margin-top:1.5rem;">build v13</div>
 </div>
 
 <script>
@@ -387,6 +392,8 @@
   let editingId = null;
   let freqPickerId = null; // id звички, під якою відкрито швидкий вибір частоти
   let freqCustom = false;  // true → у цьому виборі показано поле «інше число днів»
+  let catPickerId = null;  // id звички, під якою відкрито вибір кольору її категорії
+  let settings = { catColors: {} };  // налаштування (зараз лише кольори категорій)
   let confirmDeleteId = null;
   let resetArmed = false;
   let resetArmTimer = null;
@@ -466,7 +473,7 @@
     try {
       const res = await fetch(SHEET_API_URL, {
         method: 'POST',
-        body: JSON.stringify({ habits: habits, logs: logs, queue: wheelQueue })
+        body: JSON.stringify({ habits: habits, logs: logs, queue: wheelQueue, settings: settings })
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       writeCache();
@@ -489,6 +496,13 @@
       habits = fresh;
       logs = (parsed.logs && typeof parsed.logs === 'object') ? parsed.logs : {};
       wheelQueue = Array.isArray(parsed.queue) ? parsed.queue.filter(id => habits.some(h => h.id === id)) : [];
+      // settings із Таблиці мають перевагу. Якщо бекенд їх не віддає (старий скрипт) — лишаємо
+      // локальні; якщо віддав порожні, а локально вибір є — він новіший і піде в Таблицю
+      // при першому записі.
+      if (parsed.settings && typeof parsed.settings === 'object'){
+        const srv = normalizeSettings(parsed.settings);
+        if (Object.keys(srv.catColors).length || !Object.keys(settings.catColors).length){ settings = srv; writeLocalSettings(); }
+      }
       loadedOnce = true;
       setStale(false);
       if (!habits.length){
@@ -590,8 +604,7 @@
   }
 
   // Категорія визначається автоматично за текстом звички — у Таблиці нічого не зберігається.
-  // Порядок важливий: перше збігле правило виграє (тому «Дресирування» раніше за «Догляд за
-  // Річі», бо в багатьох командах теж є «Річі»). Основи слів шукаються лише з ПОЧАТКУ слова
+  // Порядок важливий: перше збігле правило виграє. Основи слів шукаються лише з ПОЧАТКУ слова
   // (з можливим префіксом «по-», «ви-»…), щоб «ванн» не збігалося всередині «налаштування».
   // Нова категорія або слово — додати сюди рядок/основу; жодних інших змін не потрібно.
   const CATEGORY_PREFIXES = '(?:по|за|ви|на|при|роз|пере|під|об|від)?';
@@ -599,14 +612,14 @@
     return new RegExp('(?:^|[^а-яіїєґ\\w])' + CATEGORY_PREFIXES + '(?:' + stems.join('|') + ')');
   }
   const CATEGORIES = [
-    { name: 'Дресирування', color: '#5BA3E8', re: stemRe(['відпрацю', 'команд', 'витримк', 'ходіння назад', 'баночк', 'підсідан', 'паличк', 'перед носом', 'привчати', 'вправу із закриванням']) },
-    { name: 'Догляд за Річі', color: '#E8B04B', re: stemRe(['річі', 'тарілк', 'пелюшк', 'лежанк', 'порці', 'корм']) },
-    { name: 'Фінанси', color: '#A8C957', re: stemRe(['фінанс', 'бюджет', 'freedom', 'борг']) },
-    { name: 'Робота', color: '#C9A27E', re: stemRe(['трекер', 'factura', 'tb(?![a-zа-яіїєґ])', 'план на тиждень', 'план \\d+ тижн', 'трейн', 'референс', 'баги']) },
-    { name: 'Здоровʼя', color: '#E58BB4', re: stemRe(['hiit', 'іригатор', 'масажер', 'кроків', 'привести себе в порядок', 'медит', 'щасл']) },
-    { name: 'Розвиток', color: '#9089E0', re: stemRe(['англійськ', 'книг', 'вивчат']) },
-    { name: 'Близькі', color: '#C678DD', re: stemRe(['зателефонувати', 'люблю', 'фільм', 'лєн', 'написати\\s+(?:брат|сестр|мам|тат|д\\.)']) },
-    { name: 'Дім і порядок', color: '#4CC9D9', re: stemRe(['прибра', 'викинути', 'видалити', 'обслужити', 'кавовар', 'пилосос', 'гардероб', 'ванн', 'протерти', 'камер', 'налаштува', 'нагадуван', 'повідомлен', 'ideas', 'thoughts', 'папк']) },
+    // Усе, що стосується Річі: і догляд, і дресирування (раніше були двома категоріями).
+    { name: 'Річі', color: '#A9744F', re: stemRe(['річі', 'тарілк', 'пелюшк', 'лежанк', 'порці', 'корм', 'відпрацю', 'команд', 'витримк', 'ходіння назад', 'баночк', 'підсідан', 'паличк', 'перед носом', 'привчати', 'вправу із закриванням']) },
+    { name: 'Фінанси', color: '#5DBB63', re: stemRe(['фінанс', 'бюджет', 'freedom', 'борг']) },
+    { name: 'Робота', color: '#B57BE0', re: stemRe(['трекер', 'factura', 'tb(?![a-zа-яіїєґ])', 'план на тиждень', 'план \\d+ тижн', 'трейн', 'референс', 'баги']) },
+    { name: 'Здоровʼя', color: '#5BB8F0', re: stemRe(['hiit', 'іригатор', 'масажер', 'кроків', 'привести себе в порядок', 'медит', 'щасл']) },
+    { name: 'Розвиток', color: '#EB8B3A', re: stemRe(['англійськ', 'книг', 'вивчат']) },
+    { name: 'Близькі', color: '#E58BB4', re: stemRe(['зателефонувати', 'люблю', 'фільм', 'лєн', 'написати\\s+(?:брат|сестр|мам|тат|д\\.)']) },
+    { name: 'Дім і порядок', color: '#E3BE3F', re: stemRe(['прибра', 'викинути', 'видалити', 'обслужити', 'кавовар', 'пилосос', 'гардероб', 'ванн', 'протерти', 'камер', 'налаштува', 'нагадуван', 'повідомлен', 'ideas', 'thoughts', 'папк']) },
   ];
   function categoryOf(h){
     const t = String(h && h.text || '').toLowerCase();
@@ -616,10 +629,55 @@
   // Колір категорії + її назва в плашці: колір завжди підписаний, тож зрозумілий без пояснень.
   // Без категорії — нейтральна стрічка й жодної плашки.
   const NO_CATEGORY_COLOR = 'var(--border-strong)';
-  function categoryColor(h){ const c = categoryOf(h); return c ? c.color : NO_CATEGORY_COLOR; }
-  function buildCatChip(c){
+
+  // --- Налаштування: кольори категорій, які користувач змінив ---
+  // Зберігаються в Таблиці разом з рештою (поле settings) і ще локально: якщо бекенд ще не
+  // вміє settings і не повертає їх, вибір не губиться хоча б на цьому пристрої.
+  const SETTINGS_KEY = 'ht-settings-v1';
+  const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+  const CATEGORY_SWATCHES = ['#A9744F', '#EB8B3A', '#E3BE3F', '#A8C957', '#5DBB63', '#3CC7B0', '#5BB8F0', '#4F83E8', '#8E86E6', '#B57BE0', '#E58BB4', '#E5677A'];
+  function normalizeSettings(raw){
+    const out = { catColors: {} };
+    const cc = raw && raw.catColors;
+    if (cc && typeof cc === 'object') Object.keys(cc).forEach(k => { if (typeof cc[k] === 'string' && COLOR_RE.test(cc[k])) out.catColors[k] = cc[k]; });
+    return out;
+  }
+  function readLocalSettings(){ try { return normalizeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY))); } catch(e){ return normalizeSettings(null); } }
+  function writeLocalSettings(){ try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch(e){} }
+  function catColor(c){ return settings.catColors[c.name] || c.color; }
+  function categoryColor(h){ const c = categoryOf(h); return c ? catColor(c) : NO_CATEGORY_COLOR; }
+  function setCategoryColor(name, color){
+    if (color) settings.catColors[name] = color; else delete settings.catColors[name];
+    catPickerId = null;
+    writeLocalSettings(); persist(); render();
+  }
+  function toggleCatPicker(id){ catPickerId = (catPickerId === id) ? null : id; freqPickerId = null; render(); }
+  function buildCatPicker(c){
+    const box = document.createElement('div'); box.className = 'cat-picker';
+    const title = document.createElement('div'); title.className = 'cat-picker-title'; title.textContent = 'Колір категорії «' + c.name + '»';
+    box.appendChild(title);
+    const row = document.createElement('div'); row.className = 'cat-swatches';
+    const cur = catColor(c).toLowerCase();
+    CATEGORY_SWATCHES.forEach(col => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = 'cat-swatch' + (col.toLowerCase() === cur ? ' on' : '');
+      b.style.background = col; b.setAttribute('aria-label', 'Колір ' + col);
+      b.onclick = () => setCategoryColor(c.name, col.toLowerCase() === c.color.toLowerCase() ? null : col);   // стандартний колір = без вибору
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+    if (settings.catColors[c.name]){
+      const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'link-btn'; reset.textContent = 'Повернути стандартний';
+      reset.onclick = () => setCategoryColor(c.name, null);
+      box.appendChild(reset);
+    }
+    return box;
+  }
+  function buildCatChip(c, onclick){
+    const col = catColor(c);
     const el = document.createElement('span'); el.className = 'chip cat-chip'; el.textContent = c.name;
-    el.style.background = c.color + '29'; el.style.color = c.color;   // #RRGGBB + 16% прозорості
+    el.style.background = col + '29'; el.style.color = col;   // #RRGGBB + 16% прозорості
+    if (onclick){ el.style.cursor = 'pointer'; el.title = 'Змінити колір категорії'; el.onclick = onclick; }
     return el;
   }
 
@@ -790,7 +848,7 @@
     main.appendChild(text);
     const qc = categoryOf(h);
     if (qc){
-      const cl = document.createElement('span'); cl.className = 'queue-cat'; cl.textContent = qc.name; cl.style.color = qc.color;
+      const cl = document.createElement('span'); cl.className = 'queue-cat'; cl.textContent = qc.name; cl.style.color = catColor(qc);
       main.appendChild(cl);
     }
     row.appendChild(main);
@@ -975,7 +1033,7 @@
 
     const meta = document.createElement('div'); meta.className = 'habit-meta-row';
     const cat = categoryOf(h);
-    if (cat) meta.appendChild(buildCatChip(cat));
+    if (cat) meta.appendChild(buildCatChip(cat, () => toggleCatPicker(id)));
     const streak = currentStreak(id);
     if (streak > 0){
       const sc = document.createElement('span'); sc.className = 'chip streak-chip';
@@ -993,7 +1051,7 @@
     fc.className = 'chip freq-chip' + (every ? '' : ' empty');
     fc.title = 'Як часто робити';
     fc.textContent = every ? (every === 1 ? 'щодня' : 'раз на ' + every + ' дн.') : 'частота';
-    fc.onclick = () => { freqPickerId = (freqPickerId === id) ? null : id; freqCustom = false; render(); };
+    fc.onclick = () => { freqPickerId = (freqPickerId === id) ? null : id; freqCustom = false; catPickerId = null; render(); };
     meta.appendChild(fc);
     const lastSpan = document.createElement('span');
     lastSpan.textContent = lastDoneLabel(id);
@@ -1007,6 +1065,7 @@
     meta.appendChild(wheelChip);
     body.appendChild(meta);
     if (freqPickerId === id) body.appendChild(buildFreqPicker(h));
+    if (catPickerId === id && cat) body.appendChild(buildCatPicker(cat));
 
     row.appendChild(body);
     return row;
@@ -1121,7 +1180,7 @@
   function setSelectMode(on){
     selectMode = on;
     freqPickerId = null;
-    bulkFreqOpen = false; bulkFreqCustom = false; selectFlash = '';
+    bulkFreqOpen = false; bulkFreqCustom = false; selectFlash = ''; catPickerId = null;
     disarmBulkDelete();
     if (on){ bulkAddOpen = false; editingId = null; confirmDeleteId = null; }
     else selectedIds.clear();
@@ -1348,6 +1407,7 @@
   };
   if ($('ht-sort-select')) $('ht-sort-select').onchange = (e) => { sortMode = e.target.value; renderHabitsList(); };
 
+  settings = readLocalSettings();
   // Спочатку одразу показуємо збережену копію (якщо є), потім у фоні беремо свіжі дані.
   const cached = readCache();
   if (cached){

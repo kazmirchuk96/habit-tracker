@@ -15,6 +15,10 @@
  * silently dropped. To store a new habit field, add a column to HABIT_HEADER
  * and handle it in both readState() and writeHabits().
  * "everyDays" (optional, positive integer) = "do this once every N days".
+ *
+ * "Settings" holds app-wide settings as key -> JSON value rows (currently only
+ * "catColors": the colours the user picked for habit categories). A save that
+ * carries no "settings" key leaves the tab untouched.
  */
 
 var HABIT_HEADER = ['id', 'text', 'wheel', 'createdAt', 'everyDays'];
@@ -91,13 +95,35 @@ function readState() {
     if (qVals[i][0]) queue.push(String(qVals[i][0]));
   }
 
-  return { habits: habits, logs: logs, queue: queue };
+  return { habits: habits, logs: logs, queue: queue, settings: readSettings() };
 }
 
 function writeState(state) {
   writeHabits(state.habits || []);
   writeLogs(state.logs || {});
   writeQueue(state.queue || []);
+  if (state.settings && typeof state.settings === 'object') writeSettings(state.settings);
+}
+
+function readSettings() {
+  var sheet = getOrCreateSheet('Settings', ['key', 'value']);
+  var vals = sheet.getDataRange().getValues();
+  var out = {};
+  for (var i = 1; i < vals.length; i++) {
+    if (!vals[i][0]) continue;
+    try { out[String(vals[i][0])] = JSON.parse(String(vals[i][1])); } catch (e) {}
+  }
+  return out;
+}
+
+function writeSettings(settings) {
+  var sheet = getOrCreateSheet('Settings', ['key', 'value']);
+  sheet.clearContents();
+  var rows = [['key', 'value']];
+  Object.keys(settings).forEach(function (k) {
+    rows.push([k, JSON.stringify(settings[k])]);
+  });
+  sheet.getRange(1, 1, rows.length, 2).setValues(rows);
 }
 
 function writeHabits(habits) {
