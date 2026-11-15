@@ -291,7 +291,7 @@
   </div>
   <div id="ht-habits-list"><div class="empty-state">Завантажуємо звички з Таблиці…</div></div>
 
-  <div style="text-align:center; font-size:10px; color:var(--text-muted); opacity:0.5; margin-top:1.5rem;">build v10</div>
+  <div style="text-align:center; font-size:10px; color:var(--text-muted); opacity:0.5; margin-top:1.5rem;">build v11</div>
 </div>
 
 <script>
@@ -299,7 +299,6 @@
   // === Google Apps Script Web App endpoint (Sheet is the source of truth) ===
   const SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbxX9v-R0elWVRHSb7r_wmZG_vTLoYNxTpa-krBrlVu3drp1vTJVapqSblotXjdYFssBLw/exec';
 
-  const PALETTE = ['#2FBE93', '#9089E0', '#5BA3E8', '#F0B94D', '#FF7A54', '#6EE7C0'];
 
   const ICONS = {
     check: '<path d="M4 8.5l3 3 5.5-6.5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -323,7 +322,6 @@
   function pad(n){ return n < 10 ? '0' + n : '' + n; }
   function fmtLocal(d){ return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function todayStr(){ return fmtLocal(new Date()); }
-  function colorFor(id){ let s = 0; for (let i = 0; i < id.length; i++) s = (s + id.charCodeAt(i) * (i + 1)) % 997; return PALETTE[s % PALETTE.length]; }
   function pluralUk(n, one, few, many){
     const mod10 = n % 10, mod100 = n % 100;
     if (mod10 === 1 && mod100 !== 11) return one;
@@ -592,6 +590,17 @@
     return pool[pool.length - 1];
   }
 
+  // Колір стрічки та крапок показує СТАН звички (раніше це був випадковий відтінок
+  // з хеша id, який нічого не означав): зроблено сьогодні → зелений, у черзі →
+  // лавандовий, «пора» → кораловий (як чип «пора»), інакше нейтральний.
+  const STATE_COLORS = { done: '#2FBE93', queued: '#9089E0', due: '#F0937A', idle: 'var(--border-strong)' };
+  function statusColor(h){
+    if (isDoneToday(h.id)) return STATE_COLORS.done;
+    if (wheelQueue.indexOf(h.id) !== -1) return STATE_COLORS.queued;
+    if (dueInfo(h)) return STATE_COLORS.due;
+    return STATE_COLORS.idle;
+  }
+
   function currentStreak(id){
     const set = new Set(logs[id] || []);
     let streak = 0;
@@ -643,7 +652,7 @@
     try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e){ return false; }
   }
   function reelChipInner(h, extraClass){
-    return '<span class="roulette-dot" style="background:' + colorFor(h.id) + '"></span><span>' + escapeHtml(h.text) + '</span>';
+    return '<span class="roulette-dot" style="background:' + statusColor(h) + '"></span><span>' + escapeHtml(h.text) + '</span>';
   }
   function renderReelIdle(){
     if (isSpinning) return;
@@ -754,7 +763,7 @@
     const h = habits.find(x => x.id === id);
     if (!h) return null;
     const row = document.createElement('div'); row.className = 'queue-item';
-    const dot = document.createElement('span'); dot.className = 'queue-dot'; dot.style.background = colorFor(id);
+    const dot = document.createElement('span'); dot.className = 'queue-dot'; dot.style.background = statusColor(h);
     row.appendChild(dot);
     const text = document.createElement('span'); text.className = 'queue-text'; text.textContent = h.text;
     row.appendChild(text);
@@ -846,7 +855,7 @@
 
   function buildHabitRow(h){
     const id = h.id;
-    const color = colorFor(id);
+    const color = statusColor(h);
     const row = document.createElement('div'); row.className = 'habit-item';
 
     // Режим вибору: чекбокс + назва, без кнопок дій — рядок цілком клікабельний.
