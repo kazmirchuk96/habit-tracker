@@ -68,20 +68,17 @@
 
 #habit-tracker-root .reel-box { position: relative; height: 64px; border-radius: 14px; background: var(--surface-1); border: 0.5px solid var(--border); margin-bottom: 4px; overflow: hidden; }
 #habit-tracker-root .reel-idle { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; font-size: 13.5px; color: var(--text-muted); text-align: center; }
-#habit-tracker-root .reel-idle .roulette-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
 #habit-tracker-root .reel-idle.win { color: var(--text-primary); font-weight: 600; }
 #habit-tracker-root .reel-idle-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #habit-tracker-root .reel-anim { position: absolute; inset: 0; }
 #habit-tracker-root .reel-track { position: absolute; top: 0; left: 0; height: 100%; display: flex; align-items: center; will-change: transform; }
 #habit-tracker-root .reel-chip { flex: 0 0 auto; width: var(--chip-w, 220px); display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; font-size: 13.5px; color: var(--text-muted); text-align: center; white-space: nowrap; overflow: hidden; box-sizing: border-box; }
-#habit-tracker-root .reel-chip .roulette-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
 #habit-tracker-root .reel-chip span:last-child { overflow: hidden; text-overflow: ellipsis; }
 #habit-tracker-root .reel-chip.win { color: var(--text-primary); font-weight: 600; }
 #habit-tracker-root .reel-window { position: absolute; top: 4px; bottom: 4px; left: 50%; width: var(--chip-w, 220px); transform: translateX(-50%); border: 1.5px solid var(--border-strong); border-radius: 10px; pointer-events: none; }
 #habit-tracker-root .reel-fade { position: absolute; top: 0; bottom: 0; width: 60px; pointer-events: none; }
 #habit-tracker-root .reel-fade.left { left: 0; background: linear-gradient(90deg, var(--surface-1), transparent); }
 #habit-tracker-root .reel-fade.right { right: 0; background: linear-gradient(270deg, var(--surface-1), transparent); }
-#habit-tracker-root .roulette-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
 #habit-tracker-root .reel-box .roulette-empty { display: flex; align-items: center; justify-content: center; padding: 0.5rem 1rem; font-size: 12.5px; }
 #habit-tracker-root .spin-btn { display: block; width: 100%; border: none; border-radius: 14px; padding: 14px; margin-top: 4px; background: #2FBE93; color: #0F0E0A; font-weight: 600; font-size: 14.5px; cursor: pointer; transition: transform 0.15s, opacity 0.15s; font-family: inherit; }
 #habit-tracker-root .spin-btn:hover:not(:disabled) { transform: translateY(-1px); }
@@ -94,8 +91,10 @@
 #habit-tracker-root .queue-title { font-size: 12.5px; color: var(--text-secondary); font-weight: 500; }
 #habit-tracker-root .queue-clear-btn { font-size: 11.5px; color: var(--text-muted); background: none; border: none; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; font-family: inherit; padding: 0; }
 #habit-tracker-root .queue-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--surface-1); border-radius: 10px; margin-bottom: 6px; }
-#habit-tracker-root .queue-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-#habit-tracker-root .queue-text { flex: 1; font-size: 13px; min-width: 0; }
+#habit-tracker-root .queue-main { flex: 1; min-width: 0; }
+#habit-tracker-root .queue-text { display: block; font-size: 13px; }
+#habit-tracker-root .queue-cat { display: block; font-size: 11px; margin-top: 2px; }
+#habit-tracker-root .cat-chip { font-weight: 500; }
 
 #habit-tracker-root .add-habit-row { display: flex; gap: 8px; margin-bottom: 12px; }
 #habit-tracker-root .add-habit-row input { flex: 1; border: 0.5px solid var(--border); border-radius: 10px; padding: 0 14px; height: 40px; background: var(--surface-2); color: var(--text-primary); font-size: 13.5px; font-family: inherit; min-width: 0; }
@@ -291,7 +290,7 @@
   </div>
   <div id="ht-habits-list"><div class="empty-state">Завантажуємо звички з Таблиці…</div></div>
 
-  <div style="text-align:center; font-size:10px; color:var(--text-muted); opacity:0.5; margin-top:1.5rem;">build v11</div>
+  <div style="text-align:center; font-size:10px; color:var(--text-muted); opacity:0.5; margin-top:1.5rem;">build v12</div>
 </div>
 
 <script>
@@ -590,15 +589,38 @@
     return pool[pool.length - 1];
   }
 
-  // Колір стрічки та крапок показує СТАН звички (раніше це був випадковий відтінок
-  // з хеша id, який нічого не означав): зроблено сьогодні → зелений, у черзі →
-  // лавандовий, «пора» → кораловий (як чип «пора»), інакше нейтральний.
-  const STATE_COLORS = { done: '#2FBE93', queued: '#9089E0', due: '#F0937A', idle: 'var(--border-strong)' };
-  function statusColor(h){
-    if (isDoneToday(h.id)) return STATE_COLORS.done;
-    if (wheelQueue.indexOf(h.id) !== -1) return STATE_COLORS.queued;
-    if (dueInfo(h)) return STATE_COLORS.due;
-    return STATE_COLORS.idle;
+  // Категорія визначається автоматично за текстом звички — у Таблиці нічого не зберігається.
+  // Порядок важливий: перше збігле правило виграє (тому «Дресирування» раніше за «Догляд за
+  // Річі», бо в багатьох командах теж є «Річі»). Основи слів шукаються лише з ПОЧАТКУ слова
+  // (з можливим префіксом «по-», «ви-»…), щоб «ванн» не збігалося всередині «налаштування».
+  // Нова категорія або слово — додати сюди рядок/основу; жодних інших змін не потрібно.
+  const CATEGORY_PREFIXES = '(?:по|за|ви|на|при|роз|пере|під|об|від)?';
+  function stemRe(stems){
+    return new RegExp('(?:^|[^а-яіїєґ\\w])' + CATEGORY_PREFIXES + '(?:' + stems.join('|') + ')');
+  }
+  const CATEGORIES = [
+    { name: 'Дресирування', color: '#5BA3E8', re: stemRe(['відпрацю', 'команд', 'витримк', 'ходіння назад', 'баночк', 'підсідан', 'паличк', 'перед носом', 'привчати', 'вправу із закриванням']) },
+    { name: 'Догляд за Річі', color: '#E8B04B', re: stemRe(['річі', 'тарілк', 'пелюшк', 'лежанк', 'порці', 'корм']) },
+    { name: 'Фінанси', color: '#A8C957', re: stemRe(['фінанс', 'бюджет', 'freedom', 'борг']) },
+    { name: 'Робота', color: '#C9A27E', re: stemRe(['трекер', 'factura', 'tb(?![a-zа-яіїєґ])', 'план на тиждень', 'план \\d+ тижн', 'трейн', 'референс', 'баги']) },
+    { name: 'Здоровʼя', color: '#E58BB4', re: stemRe(['hiit', 'іригатор', 'масажер', 'кроків', 'привести себе в порядок', 'медит', 'щасл']) },
+    { name: 'Розвиток', color: '#9089E0', re: stemRe(['англійськ', 'книг', 'вивчат']) },
+    { name: 'Близькі', color: '#C678DD', re: stemRe(['зателефонувати', 'люблю', 'фільм', 'лєн', 'написати\\s+(?:брат|сестр|мам|тат|д\\.)']) },
+    { name: 'Дім і порядок', color: '#4CC9D9', re: stemRe(['прибра', 'викинути', 'видалити', 'обслужити', 'кавовар', 'пилосос', 'гардероб', 'ванн', 'протерти', 'камер', 'налаштува', 'нагадуван', 'повідомлен', 'ideas', 'thoughts', 'папк']) },
+  ];
+  function categoryOf(h){
+    const t = String(h && h.text || '').toLowerCase();
+    for (let i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i].re.test(t)) return CATEGORIES[i];
+    return null;
+  }
+  // Колір категорії + її назва в плашці: колір завжди підписаний, тож зрозумілий без пояснень.
+  // Без категорії — нейтральна стрічка й жодної плашки.
+  const NO_CATEGORY_COLOR = 'var(--border-strong)';
+  function categoryColor(h){ const c = categoryOf(h); return c ? c.color : NO_CATEGORY_COLOR; }
+  function buildCatChip(c){
+    const el = document.createElement('span'); el.className = 'chip cat-chip'; el.textContent = c.name;
+    el.style.background = c.color + '29'; el.style.color = c.color;   // #RRGGBB + 16% прозорості
+    return el;
   }
 
   function currentStreak(id){
@@ -652,7 +674,7 @@
     try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e){ return false; }
   }
   function reelChipInner(h, extraClass){
-    return '<span class="roulette-dot" style="background:' + statusColor(h) + '"></span><span>' + escapeHtml(h.text) + '</span>';
+    return '<span>' + escapeHtml(h.text) + '</span>';
   }
   function renderReelIdle(){
     if (isSpinning) return;
@@ -763,10 +785,15 @@
     const h = habits.find(x => x.id === id);
     if (!h) return null;
     const row = document.createElement('div'); row.className = 'queue-item';
-    const dot = document.createElement('span'); dot.className = 'queue-dot'; dot.style.background = statusColor(h);
-    row.appendChild(dot);
+    const main = document.createElement('div'); main.className = 'queue-main';
     const text = document.createElement('span'); text.className = 'queue-text'; text.textContent = h.text;
-    row.appendChild(text);
+    main.appendChild(text);
+    const qc = categoryOf(h);
+    if (qc){
+      const cl = document.createElement('span'); cl.className = 'queue-cat'; cl.textContent = qc.name; cl.style.color = qc.color;
+      main.appendChild(cl);
+    }
+    row.appendChild(main);
     const doneBtn = document.createElement('button'); doneBtn.type = 'button'; doneBtn.className = 'done-btn small' + (isDoneToday(id) ? ' on' : ''); doneBtn.title = 'Позначити виконаним';
     doneBtn.innerHTML = icon('check', 14);
     doneBtn.onclick = () => { toggleDoneToday(id); persist(); render(); };
@@ -855,7 +882,7 @@
 
   function buildHabitRow(h){
     const id = h.id;
-    const color = statusColor(h);
+    const color = categoryColor(h);
     const row = document.createElement('div'); row.className = 'habit-item';
 
     // Режим вибору: чекбокс + назва, без кнопок дій — рядок цілком клікабельний.
@@ -872,6 +899,8 @@
       const selText = document.createElement('div'); selText.className = 'habit-text'; selText.style.marginBottom = '6px'; selText.textContent = h.text;
       selBody.appendChild(selText);
       const selMeta = document.createElement('div'); selMeta.className = 'habit-meta-row';
+      const selCat = categoryOf(h);
+      if (selCat) selMeta.appendChild(buildCatChip(selCat));
       const selLast = document.createElement('span'); selLast.textContent = lastDoneLabel(id);
       const selEvery = everyDaysOf(h);
       if (selEvery){
@@ -945,6 +974,8 @@
     body.appendChild(top);
 
     const meta = document.createElement('div'); meta.className = 'habit-meta-row';
+    const cat = categoryOf(h);
+    if (cat) meta.appendChild(buildCatChip(cat));
     const streak = currentStreak(id);
     if (streak > 0){
       const sc = document.createElement('span'); sc.className = 'chip streak-chip';
