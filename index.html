@@ -130,8 +130,10 @@
 #habit-tracker-root .done-btn.small { width: 28px; height: 28px; }
 #habit-tracker-root .empty-state { text-align: center; padding: 2rem 1rem; color: var(--text-muted); font-size: 13px; }
 
-#habit-tracker-root .habit-edit-row { display: flex; gap: 8px; align-items: center; }
-#habit-tracker-root .habit-edit-input { flex: 1; border: 0.5px solid var(--border-strong); border-radius: 8px; padding: 9px 10px; background: var(--surface-1); color: var(--text-primary); font-size: 13.5px; font-family: inherit; min-width: 0; }
+#habit-tracker-root .habit-edit-input { display: block; width: 100%; box-sizing: border-box; resize: none; overflow: hidden; border: 0.5px solid var(--border-strong); border-radius: 10px; padding: 10px 12px; background: var(--surface-1); color: var(--text-primary); font-size: 16px; line-height: 1.4; font-family: inherit; }
+#habit-tracker-root .habit-edit-actions { display: flex; gap: 8px; margin-top: 10px; }
+#habit-tracker-root .habit-edit-actions button { height: 44px; font-size: 14px; }
+#habit-tracker-root .habit-edit-actions .add-habit-btn { flex: 1; }
 #habit-tracker-root .habit-edit-input:focus { outline: none; border-color: #1D9E75; }
 #habit-tracker-root .freq-chip.empty { background: transparent; border: 0.5px dashed var(--border-strong); color: var(--text-muted); }
 #habit-tracker-root .freq-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
@@ -181,6 +183,10 @@
 #habit-tracker-root button:focus-visible,
 #habit-tracker-root input:focus-visible,
 #habit-tracker-root select:focus-visible { outline: 2px solid #2FBE93; outline-offset: 2px; }
+
+@media (pointer: coarse) {
+  #habit-tracker-root input, #habit-tracker-root textarea, #habit-tracker-root select { font-size: 16px !important; }
+}
 
 @media (max-width: 520px) {
   #habit-tracker-root { padding: 1.1rem; }
@@ -299,7 +305,7 @@
   </div>
   <div id="ht-habits-list"><div class="empty-state">Завантажуємо звички з Таблиці…</div></div>
 
-  <div style="text-align:center; font-size:10px; color:var(--text-muted); opacity:0.5; margin-top:1.5rem;">build v14</div>
+  <div style="text-align:center; font-size:10px; color:var(--text-muted); opacity:0.5; margin-top:1.5rem;">build v15</div>
 </div>
 
 <script>
@@ -394,6 +400,7 @@
   let loadedOnce = false;  // чи вдалося хоч раз отримати дані з Таблиці в цій сесії
   let lastPickedId = null;
   let editingId = null;
+  let editDraft = null; // набраний, ще не збережений текст — щоб сторонній render() його не стер
   let freqPickerId = null; // id звички, під якою відкрито швидкий вибір частоти
   let freqCustom = false;  // true → у цьому виборі показано поле «інше число днів»
   let catPickerId = null;  // id звички, під якою відкрито вибір категорії/кольору
@@ -980,6 +987,23 @@
     return box;
   }
 
+  function fitTextarea(el){
+    el.style.height = 'auto';
+    el.style.height = (el.scrollHeight + 2) + 'px';
+  }
+  function startEdit(id){
+    editingId = id; editDraft = null; confirmDeleteId = null; freqPickerId = null; catPickerId = null;
+    render();
+    const ta = document.querySelector('#habit-tracker-root .habit-edit-input');
+    if (!ta) return;
+    fitTextarea(ta);
+    // Фокус — прямо в обробнику дотику, інакше iOS не відкриє клавіатуру без другого дотику.
+    // Курсор у кінець і без виділення: виділений увесь текст легко стерти випадково.
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+    ta.scrollIntoView({ block: 'center' });
+  }
+
   function buildHabitRow(h){
     const id = h.id;
     const color = categoryColor(h);
@@ -1022,17 +1046,25 @@
     const body = document.createElement('div'); body.className = 'habit-body';
 
     if (editingId === id){
-      const editRow = document.createElement('div'); editRow.className = 'habit-edit-row';
-      const input = document.createElement('input'); input.type = 'text'; input.className = 'habit-edit-input'; input.value = h.text;
-      const save = () => { const v = input.value.trim(); if (v) h.text = v; editingId = null; persist(); render(); };
-      const cancel = () => { editingId = null; render(); };
-      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') cancel(); });
-      const saveBtn = document.createElement('button'); saveBtn.type = 'button'; saveBtn.className = 'icon-btn'; saveBtn.title = 'Зберегти'; saveBtn.innerHTML = icon('check', 16); saveBtn.onclick = save;
-      const cancelBtn = document.createElement('button'); cancelBtn.type = 'button'; cancelBtn.className = 'icon-btn'; cancelBtn.title = 'Скасувати'; cancelBtn.innerHTML = icon('x', 15); cancelBtn.onclick = cancel;
-      editRow.appendChild(input); editRow.appendChild(saveBtn); editRow.appendChild(cancelBtn);
-      body.appendChild(editRow);
+      // textarea на всю ширину: переносить рядки й росте під текст, тож видно всю назву.
+      const input = document.createElement('textarea'); input.className = 'habit-edit-input'; input.rows = 1;
+      input.value = editDraft !== null ? editDraft : h.text;
+      input.setAttribute('enterkeyhint', 'done'); input.setAttribute('aria-label', 'Назва звички');
+      const save = () => {
+        const v = input.value.replace(/\s*\n\s*/g, ' ').trim();
+        if (v) h.text = v;
+        editingId = null; editDraft = null; persist(); render();
+      };
+      const cancel = () => { editingId = null; editDraft = null; render(); };
+      input.addEventListener('input', () => { editDraft = input.value; fitTextarea(input); });
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter'){ e.preventDefault(); save(); } if (e.key === 'Escape') cancel(); });
+      const actions = document.createElement('div'); actions.className = 'habit-edit-actions';
+      const saveBtn = document.createElement('button'); saveBtn.type = 'button'; saveBtn.className = 'add-habit-btn'; saveBtn.textContent = 'Зберегти'; saveBtn.onclick = save;
+      const cancelBtn = document.createElement('button'); cancelBtn.type = 'button'; cancelBtn.className = 'ghost-btn'; cancelBtn.textContent = 'Скасувати'; cancelBtn.onclick = cancel;
+      actions.appendChild(saveBtn); actions.appendChild(cancelBtn);
+      body.appendChild(input); body.appendChild(actions);
       row.appendChild(body);
-      setTimeout(() => { input.focus(); input.select(); }, 0);
+      setTimeout(() => fitTextarea(input), 0);   // висоту можна порахувати лише коли поле вже на сторінці
       return row;
     }
 
@@ -1066,7 +1098,7 @@
     doneBtn.innerHTML = icon('check', 16);
     doneBtn.onclick = () => { toggleDoneToday(id); persist(); render(); };
     const editBtn = document.createElement('button'); editBtn.type = 'button'; editBtn.className = 'icon-btn'; editBtn.title = 'Редагувати'; editBtn.innerHTML = icon('edit', 15);
-    editBtn.onclick = () => { editingId = id; confirmDeleteId = null; freqPickerId = null; render(); };
+    editBtn.onclick = () => startEdit(id);
     const delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'icon-btn'; delBtn.title = 'Видалити'; delBtn.innerHTML = icon('trash', 15);
     delBtn.onclick = () => { confirmDeleteId = id; editingId = null; freqPickerId = null; render(); };
     actions.appendChild(doneBtn); actions.appendChild(editBtn); actions.appendChild(delBtn);
