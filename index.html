@@ -122,6 +122,11 @@
 #habit-tracker-root .chip { font-size: 10.5px; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
 #habit-tracker-root .wheel-chip { cursor: pointer; border: 0.5px solid var(--border-strong); background: var(--surface-1); color: var(--text-muted); transition: background 0.15s, color 0.15s, border-color 0.15s; user-select: none; font-family: inherit; }
 #habit-tracker-root .wheel-chip.on { background: rgba(47,190,147,0.16); color: #6EE7C0; border-color: transparent; }
+#habit-tracker-root button.wheel-chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px 5px 6px; line-height: 1.2; }
+#habit-tracker-root .mini-track { position: relative; width: 24px; height: 14px; border-radius: 999px; background: var(--border-strong); flex-shrink: 0; }
+#habit-tracker-root .mini-track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--text-secondary); transition: left 0.15s; }
+#habit-tracker-root .wheel-chip.on .mini-track { background: #2FBE93; }
+#habit-tracker-root .wheel-chip.on .mini-track::after { left: 12px; background: #0F0E0A; }
 #habit-tracker-root .streak-chip { background: rgba(240,185,77,0.16); color: #F0B94D; font-weight: 500; }
 #habit-tracker-root .due-chip { background: rgba(240,147,122,0.16); color: #F0937A; font-weight: 500; }
 #habit-tracker-root .freq-chip { cursor: pointer; background: rgba(144,137,224,0.16); color: #B5AFF0; user-select: none; }
@@ -184,6 +189,18 @@
 #habit-tracker-root input:focus-visible,
 #habit-tracker-root select:focus-visible { outline: 2px solid #2FBE93; outline-offset: 2px; }
 
+#habit-tracker-root .menu-danger-zone { border-top: 0.5px solid var(--border); margin-top: 4px; padding-top: 8px; }
+#habit-tracker-root .reset-panel { margin-bottom: 1.25rem; padding: 16px; border-radius: 14px; background: var(--surface-2); border: 1px solid rgba(240,147,122,0.5); }
+#habit-tracker-root .reset-title { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+#habit-tracker-root .reset-text { font-size: 13px; line-height: 1.5; color: var(--text-secondary); margin-bottom: 14px; }
+#habit-tracker-root .reset-actions { display: flex; gap: 10px; }
+#habit-tracker-root .reset-actions button { height: 44px; }
+#habit-tracker-root .reset-actions .add-habit-btn { flex: 1; }
+#habit-tracker-root .undo-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: calc(100% - 32px); max-width: 440px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 14px; background: #2B2821; border: 0.5px solid var(--border-strong); box-shadow: 0 8px 24px rgba(0,0,0,0.45); z-index: 50; font-size: 13px; }
+#habit-tracker-root .undo-text { flex: 1; min-width: 0; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#habit-tracker-root .undo-btn { border: none; border-radius: 10px; padding: 0 14px; height: 40px; background: #2FBE93; color: #0F0E0A; font-weight: 600; font-size: 13px; font-family: inherit; cursor: pointer; flex-shrink: 0; }
+#habit-tracker-root .undo-close { border: none; background: none; color: var(--text-muted); width: 32px; height: 40px; cursor: pointer; font-size: 14px; flex-shrink: 0; }
+
 @media (pointer: coarse) {
   #habit-tracker-root input, #habit-tracker-root textarea, #habit-tracker-root select { font-size: 16px !important; }
 }
@@ -224,10 +241,20 @@
         <button class="menu-item" id="ht-export-json"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 2v8m0 0l-3-3m3 3l3-3M3 13h10" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Експорт JSON</button>
         <button class="menu-item" id="ht-export-csv"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 2v8m0 0l-3-3m3 3l3-3M3 13h10" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Експорт CSV</button>
         <button class="menu-item" id="ht-refresh"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M3.5 8a4.5 4.5 0 1 1 1.3 3.2M3.5 8V4.3M3.5 8h3.7" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Оновити з Таблиці</button>
-        <button class="menu-item danger" id="ht-reset-history"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M3.5 8a4.5 4.5 0 1 1 1.3 3.2M3.5 8V4.3M3.5 8h3.7" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="ht-reset-history-label">Скинути історію</span></button>
         <div style="padding:8px 10px; font-size:11px; color:var(--text-muted); border-top:0.5px solid var(--border); margin-top:4px;"><span id="ht-save-status" class="save-status">Завантаження…</span></div>
+        <div class="menu-danger-zone">
+          <button class="menu-item" id="ht-restore-history" style="display:none;"></button>
+          <button class="menu-item danger" id="ht-reset-history">Скинути історію…</button>
+        </div>
       </div>
     </div>
+  </div>
+
+  <div class="reset-panel" id="ht-reset-panel" style="display:none;"></div>
+  <div class="undo-toast" id="ht-undo" role="status" style="display:none;">
+    <span class="undo-text" id="ht-undo-text"></span>
+    <button type="button" class="undo-btn" id="ht-undo-btn">Повернути</button>
+    <button type="button" class="undo-close" id="ht-undo-close" aria-label="Закрити">✕</button>
   </div>
 
   <div class="sync-banner" id="ht-sync-banner"><span class="sync-dot"></span><span class="sync-banner-text">Завантажуємо з Таблиці…</span></div>
@@ -305,7 +332,7 @@
   </div>
   <div id="ht-habits-list"><div class="empty-state">Завантажуємо звички з Таблиці…</div></div>
 
-  <div style="text-align:center; font-size:10px; color:var(--text-muted); opacity:0.5; margin-top:1.5rem;">build v15</div>
+  <div style="text-align:center; font-size:10px; color:var(--text-muted); opacity:0.5; margin-top:1.5rem;">build v16</div>
 </div>
 
 <script>
@@ -407,8 +434,9 @@
   let catFilter = '';      // фільтр списку: '' = усі, NO_CATEGORY_NAME = без категорії, інакше ім'я категорії
   let settings = { catColors: {} };  // налаштування (зараз лише кольори категорій)
   let confirmDeleteId = null;
-  let resetArmed = false;
-  let resetArmTimer = null;
+  let undoTimer = null;
+  let undoAction = null;
+  let resetPanelTimer = null;
   let bulkAddOpen = false;
   let selectMode = false;
   let selectedIds = new Set();
@@ -480,7 +508,7 @@
   }
 
   async function persist(){
-    if (staleMode){ showSaveStatus('Дочекайся завантаження з Таблиці — запис поки заборонено', true); return; }
+    if (staleMode){ showSaveStatus('Дочекайся завантаження з Таблиці — запис поки заборонено', true); return false; }
     showSaveStatus('Збереження в Google Таблицю…');
     try {
       const res = await fetch(SHEET_API_URL, {
@@ -490,8 +518,10 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       writeCache();
       showSaveStatus('Синхронізовано з Google Таблицею ✓');
+      return true;
     } catch(e){
       showSaveStatus('Помилка синхронізації з Таблицею', true);
+      return false;
     }
   }
 
@@ -1051,6 +1081,7 @@
       input.value = editDraft !== null ? editDraft : h.text;
       input.setAttribute('enterkeyhint', 'done'); input.setAttribute('aria-label', 'Назва звички');
       const save = () => {
+        if (staleMode) return;   // іде оновлення з Таблиці: редактор лишається відкритим
         const v = input.value.replace(/\s*\n\s*/g, ' ').trim();
         if (v) h.text = v;
         editingId = null; editDraft = null; persist(); render();
@@ -1132,10 +1163,13 @@
     meta.appendChild(lastSpan);
     const totalSpan = document.createElement('span'); totalSpan.textContent = totalCount(id) + 'x всього';
     meta.appendChild(totalSpan);
-    const wheelChip = document.createElement('span');
+    const wheelChip = document.createElement('button'); wheelChip.type = 'button';
     wheelChip.className = 'chip wheel-chip' + (h.wheel !== false ? ' on' : '');
-    wheelChip.textContent = h.wheel !== false ? 'у колесі' : 'поза колесом';
-    wheelChip.onclick = () => { h.wheel = (h.wheel === false) ? true : false; persist(); render(); };
+    wheelChip.setAttribute('role', 'switch'); wheelChip.setAttribute('aria-checked', h.wheel !== false ? 'true' : 'false');
+    const track = document.createElement('span'); track.className = 'mini-track';
+    wheelChip.appendChild(track);
+    wheelChip.appendChild(document.createTextNode(h.wheel !== false ? 'у колесі' : 'поза колесом'));
+    wheelChip.onclick = () => setInWheel(id, h.wheel === false, true);
     meta.appendChild(wheelChip);
     body.appendChild(meta);
     if (freqPickerId === id) body.appendChild(buildFreqPicker(h));
@@ -1184,6 +1218,7 @@
   }
 
   function addHabit(){
+    if (staleMode) return;
     const input = document.getElementById('ht-new-habit-input');
     if (!input) return;
     const v = input.value.trim();
@@ -1214,6 +1249,7 @@
   }
 
   function addHabitsBulk(){
+    if (staleMode) return;
     const ta = document.getElementById('ht-bulk-add-textarea');
     if (!ta) return;
     const parsed = parseBulkHabits(ta.value);
@@ -1415,6 +1451,152 @@
     }
   }
 
+  // --- «Повернути»: замість перепитувати перед дрібною дією даємо її скасувати ---
+  function showUndo(text, fn){
+    const box = document.getElementById('ht-undo');
+    if (!box) return;
+    undoAction = fn;
+    document.getElementById('ht-undo-text').textContent = text;
+    box.style.display = 'flex';
+    if (undoTimer) clearTimeout(undoTimer);
+    undoTimer = setTimeout(hideUndo, 8000);
+  }
+  function hideUndo(){
+    const box = document.getElementById('ht-undo');
+    if (box) box.style.display = 'none';
+    undoAction = null;
+    if (undoTimer){ clearTimeout(undoTimer); undoTimer = null; }
+  }
+  function setInWheel(id, inWheel, offerUndo){
+    const h = habits.find(x => x.id === id);
+    if (!h || staleMode) return;
+    h.wheel = !!inWheel;
+    persist(); render();
+    if (offerUndo) showUndo('«' + truncateLabel(h.text) + '» ' + (inWheel ? 'знову в барабані' : 'прибрано з барабана'), () => setInWheel(id, !inWheel, false));
+  }
+  function clearQueue(){
+    if (staleMode || !wheelQueue.length) return;
+    const saved = wheelQueue.slice();
+    wheelQueue = [];
+    persist(); render();
+    showUndo('Чергу очищено (' + saved.length + ')', () => {
+      const back = saved.filter(id => habits.some(h => h.id === id) && !isDoneToday(id));
+      wheelQueue = back.concat(wheelQueue.filter(id => back.indexOf(id) === -1));
+      persist(); render();
+    });
+  }
+
+  // --- Скидання історії: окреме підтвердження + копія, з якої можна повернути ---
+  const RESET_BACKUP_KEY = 'ht-reset-backup-v1';
+  function mergeLogs(a, b){
+    const out = {};
+    [a, b].forEach(src => Object.keys(src || {}).forEach(id => {
+      const set = new Set((out[id] || []).concat(src[id] || []));
+      if (set.size) out[id] = Array.from(set).sort();
+    }));
+    return out;
+  }
+  function historySize(l){
+    let marks = 0; const days = new Set();
+    Object.keys(l || {}).forEach(id => (l[id] || []).forEach(d => { marks++; days.add(d); }));
+    return { marks: marks, days: days.size };
+  }
+  function readResetBackup(){
+    try {
+      const b = JSON.parse(localStorage.getItem(RESET_BACKUP_KEY));
+      if (b && b.logs && typeof b.logs === 'object' && historySize(b.logs).marks) return b;
+    } catch(e){}
+    return null;
+  }
+  function renderRestoreItem(){
+    const btn = document.getElementById('ht-restore-history');
+    if (!btn) return;
+    const b = readResetBackup();
+    btn.style.display = b ? 'flex' : 'none';
+    if (b) btn.textContent = 'Повернути стерту історію (' + String(b.at).slice(8, 10) + '.' + String(b.at).slice(5, 7) + ')';
+  }
+  function closeResetPanel(){
+    const panel = document.getElementById('ht-reset-panel');
+    if (panel){ panel.style.display = 'none'; panel.innerHTML = ''; }
+    if (resetPanelTimer){ clearTimeout(resetPanelTimer); resetPanelTimer = null; }
+  }
+  function openResetPanel(){
+    const panel = document.getElementById('ht-reset-panel');
+    if (!panel || staleMode) return;
+    closeResetPanel(); hideUndo();
+    const size = historySize(logs);
+    const el = (tag, cls, text) => { const x = document.createElement(tag); x.className = cls; if (text) x.textContent = text; return x; };
+    panel.appendChild(el('div', 'reset-title', size.marks ? 'Стерти всю історію виконань?' : 'Історія вже порожня'));
+    if (size.marks){
+      panel.appendChild(el('div', 'reset-text', 'Зникнуть відмітки: ' + size.marks + ' (днів: ' + size.days + '), а з ними серії й лічильники. Також очиститься черга. Самі звички залишаться. Копія збережеться на цьому пристрої — повернути можна через меню ⋯.'));
+    }
+    const actions = el('div', 'reset-actions');
+    const cancel = el('button', 'add-habit-btn', size.marks ? 'Скасувати' : 'Закрити'); cancel.type = 'button'; cancel.onclick = closeResetPanel;
+    actions.appendChild(cancel);
+    if (size.marks){
+      const ok = el('button', 'danger-btn', 'Стерти'); ok.type = 'button'; ok.id = 'ht-reset-confirm';
+      ok.disabled = true;   // коротка пауза, щоб подвійний дотик не пройшов наскрізь
+      ok.onclick = resetHistory;
+      actions.appendChild(ok);
+      resetPanelTimer = setTimeout(() => { ok.disabled = false; }, 1500);
+    }
+    panel.appendChild(actions);
+    panel.style.display = 'block';
+    panel.scrollIntoView({ block: 'nearest' });
+  }
+  function resetHistory(){
+    if (staleMode) return;
+    const prev = readResetBackup();   // повторне скидання не повинно затерти попередню копію
+    const backup = { at: todayStr(), logs: mergeLogs(prev && prev.logs, logs),
+                     queue: Array.from(new Set(((prev && prev.queue) || []).concat(wheelQueue))) };
+    try { localStorage.setItem(RESET_BACKUP_KEY, JSON.stringify(backup)); }
+    catch(e){
+      const t = document.querySelector('#ht-reset-panel .reset-text');
+      if (t) t.textContent = 'Не вдалося зберегти копію на пристрої, тому історію НЕ стерто.';
+      return;
+    }
+    logs = {}; wheelQueue = [];
+    closeResetPanel();
+    persist(); render();
+    showUndo('Історію стерто', restoreHistory);
+  }
+  function restoreHistory(){
+    const b = readResetBackup();
+    if (!b || staleMode) return;
+    const alive = new Set(habits.map(h => h.id));
+    const merged = mergeLogs(logs, b.logs);           // відмітки, зроблені після скидання, лишаються
+    Object.keys(merged).forEach(id => { if (!alive.has(id)) delete merged[id]; });
+    logs = merged;
+    (b.queue || []).forEach(id => { if (alive.has(id) && !isDoneToday(id) && wheelQueue.indexOf(id) === -1) wheelQueue.push(id); });
+    hideUndo();
+    render();
+    // копію прибираємо лише коли Таблиця прийняла відновлене
+    persist().then(ok => {
+      if (!ok) return;
+      try { localStorage.removeItem(RESET_BACKUP_KEY); } catch(e){}
+      renderRestoreItem();
+    });
+  }
+
+  // --- Зміна дня ---
+  // Усе «сьогоднішнє» (лічильник, приховані виконані, «пора», серії) рахується під час render().
+  // Сторінка на телефоні може висіти відкритою з учора, тож самі стежимо за датою. За ніч дані
+  // могли змінитись і на іншому пристрої: перечитуємо Таблицю, а до того — лише перегляд.
+  let shownDay = todayStr();
+  let dayRefreshing = false;
+  async function checkDayChange(){
+    const today = todayStr();
+    if (today === shownDay || isSpinning || dayRefreshing) return;
+    dayRefreshing = true;
+    loadedOnce = false;               // до успішного читання поводимось як на старті
+    hideUndo(); closeResetPanel();
+    setStale(true, 'Новий день — оновлюємо з Таблиці…');
+    render();                         // дата на екрані оновлюється одразу, навіть без мережі
+    await loadState();
+    dayRefreshing = false;
+    if (loadedOnce) shownDay = today; // не вдалося — спробуємо ще на наступній перевірці
+  }
+
   function exportData(format){
     let content, mime, filename;
     if (format === 'json'){
@@ -1441,6 +1623,7 @@
       renderQueue();
       renderBulkAdd();
       renderCatFilter();
+      renderRestoreItem();
       renderSelectBar();
       renderHabitsList();
     } catch(err){
@@ -1455,32 +1638,18 @@
   if ($('ht-export-json')) $('ht-export-json').onclick = () => exportData('json');
   if ($('ht-export-csv')) $('ht-export-csv').onclick = () => exportData('csv');
   if ($('ht-refresh')) $('ht-refresh').onclick = (e) => { e.stopPropagation(); if ($('ht-menu-panel')) $('ht-menu-panel').classList.remove('open'); loadState('Оновлення з Таблиці…'); };
-  if ($('ht-reset-history')){
-    $('ht-reset-history').onclick = (e) => {
-      e.stopPropagation();
-      const label = $('ht-reset-history-label');
-      if (!resetArmed){
-        resetArmed = true;
-        if (label) label.textContent = 'Клікни ще раз для підтвердження';
-        resetArmTimer = setTimeout(() => { resetArmed = false; if (label) label.textContent = 'Скинути історію'; }, 4000);
-      } else {
-        clearTimeout(resetArmTimer);
-        resetArmed = false;
-        if (label) label.textContent = 'Скинути історію';
-        logs = {};
-        wheelQueue = [];
-        persist(); render();
-        if ($('ht-menu-panel')) $('ht-menu-panel').classList.remove('open');
-      }
-    };
-  }
+  const closeMenu = () => { if ($('ht-menu-panel')) $('ht-menu-panel').classList.remove('open'); };
+  if ($('ht-reset-history')) $('ht-reset-history').onclick = (e) => { e.stopPropagation(); closeMenu(); openResetPanel(); };
+  if ($('ht-restore-history')) $('ht-restore-history').onclick = (e) => { e.stopPropagation(); closeMenu(); restoreHistory(); };
   if ($('ht-hide-done-toggle')) $('ht-hide-done-toggle').onclick = () => {
     hideDoneToday = !hideDoneToday;
     if ($('ht-hide-done-track')) $('ht-hide-done-track').classList.toggle('on', hideDoneToday);
     renderReelIdle();
   };
   if ($('ht-spin-btn')) $('ht-spin-btn').onclick = spin;
-  if ($('ht-clear-queue-btn')) $('ht-clear-queue-btn').onclick = () => { wheelQueue = []; persist(); render(); };
+  if ($('ht-clear-queue-btn')) $('ht-clear-queue-btn').onclick = clearQueue;
+  if ($('ht-undo-btn')) $('ht-undo-btn').onclick = () => { if (staleMode) return; const fn = undoAction; hideUndo(); if (fn) fn(); };
+  if ($('ht-undo-close')) $('ht-undo-close').onclick = () => hideUndo();
   if ($('ht-add-habit-btn')) $('ht-add-habit-btn').onclick = addHabit;
   if ($('ht-new-habit-input')) $('ht-new-habit-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') addHabit(); });
   if ($('ht-bulk-add-toggle')) $('ht-bulk-add-toggle').onclick = () => setBulkAddOpen(!bulkAddOpen);
@@ -1527,6 +1696,12 @@
   }
   setStale(true, 'Оновлюємо з Таблиці…');
   loadState();
+
+  // Повернення на вкладку / з фону — основний випадок на телефоні; таймер — для відкритої сторінки.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDayChange(); });
+  window.addEventListener('pageshow', checkDayChange);
+  window.addEventListener('focus', checkDayChange);
+  setInterval(checkDayChange, 30000);
 })();
 </script>
 </body>
