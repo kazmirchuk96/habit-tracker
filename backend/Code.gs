@@ -17,13 +17,25 @@
  * "everyDays" (optional, positive integer) = "do this once every N days".
  * "category" (optional string) = a category the user picked by hand; empty means
  * "detect it automatically from the text" (done in the app, not here).
+ * "archived" (optional boolean) = hidden from the list and the reel, history kept.
+ *
+ * "Notes" holds one optional note per habit per completed day. Like settings, a
+ * save without a "notes" key leaves the tab untouched.
  *
  * "Settings" holds app-wide settings as key -> JSON value rows (currently only
  * "catColors": the colours the user picked for habit categories). A save that
  * carries no "settings" key leaves the tab untouched.
  */
 
-var HABIT_HEADER = ['id', 'text', 'wheel', 'createdAt', 'everyDays', 'category'];
+var HABIT_HEADER = ['id', 'text', 'wheel', 'createdAt', 'everyDays', 'category', 'archived'];
+
+// A string starting with "=", "+", "-" or "@" would be run as a formula by Sheets
+// (the plain-text column format does not stop that); a leading apostrophe does,
+// and it is not part of the value that is read back.
+function asText(v) {
+  var s = String(v);
+  return /^[=+\-@']/.test(s) ? "'" + s : s;
+}
 
 function doGet(e) {
   return jsonOutput(readState());
@@ -76,6 +88,7 @@ function readState() {
     var every = Number(row[4]);
     if (every >= 1 && Math.floor(every) === every) habit.everyDays = every;
     if (row[5]) habit.category = String(row[5]);
+    if (row[6] === true || row[6] === 'true' || row[6] === 'TRUE') habit.archived = true;
     habits.push(habit);
   }
 
@@ -98,7 +111,7 @@ function readState() {
     if (qVals[i][0]) queue.push(String(qVals[i][0]));
   }
 
-  return { habits: habits, logs: logs, queue: queue, settings: readSettings() };
+  return { habits: habits, logs: logs, queue: queue, settings: readSettings(), notes: readNotes() };
 }
 
 function writeState(state) {
@@ -106,6 +119,38 @@ function writeState(state) {
   writeLogs(state.logs || {});
   writeQueue(state.queue || []);
   if (state.settings && typeof state.settings === 'object') writeSettings(state.settings);
+  if (state.notes && typeof state.notes === 'object') writeNotes(state.notes);
+}
+
+function readNotes() {
+  var sheet = getOrCreateSheet('Notes', ['habitId', 'date', 'note']);
+  var vals = sheet.getDataRange().getValues();
+  var out = {};
+  for (var i = 1; i < vals.length; i++) {
+    var row = vals[i];
+    if (!row[0] || !row[1] || row[2] === '') continue;
+    var hid = String(row[0]);
+    var date = row[1] instanceof Date
+      ? Utilities.formatDate(row[1], Session.getScriptTimeZone(), 'yyyy-MM-dd')
+      : String(row[1]);
+    if (!out[hid]) out[hid] = {};
+    out[hid][date] = String(row[2]);
+  }
+  return out;
+}
+
+function writeNotes(notes) {
+  var sheet = getOrCreateSheet('Notes', ['habitId', 'date', 'note']);
+  sheet.clearContents();
+  var rows = [['habitId', 'date', 'note']];
+  Object.keys(notes).forEach(function (hid) {
+    Object.keys(notes[hid] || {}).forEach(function (date) {
+      rows.push([hid, date, asText(notes[hid][date])]);
+    });
+  });
+  // plain text, so that a note like "=2+2" is never run as a formula
+  sheet.getRange(1, 3, rows.length, 1).setNumberFormat('@');
+  sheet.getRange(1, 1, rows.length, 3).setValues(rows);
 }
 
 function readSettings() {
@@ -134,8 +179,9 @@ function writeHabits(habits) {
   sheet.clearContents();
   var rows = [HABIT_HEADER];
   habits.forEach(function (h) {
-    rows.push([h.id, h.text, h.wheel !== false, h.createdAt || '', h.everyDays || '', h.category || '']);
+    rows.push([h.id, asText(h.text), h.wheel !== false, h.createdAt || '', h.everyDays || '', h.category || '', h.archived ? true : '']);
   });
+  sheet.getRange(1, 2, rows.length, 1).setNumberFormat('@');   // a habit name is never a formula
   sheet.getRange(1, 1, rows.length, HABIT_HEADER.length).setValues(rows);
 }
 
