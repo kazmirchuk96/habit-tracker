@@ -314,6 +314,13 @@
 
 #habit-tracker-root .spin-foot .queue-clear-btn, #habit-tracker-root .undo-close { min-height: 44px; min-width: 44px; }
 
+#habit-tracker-root .tab, #habit-tracker-root .time-filter button, #habit-tracker-root .mini-opt, #habit-tracker-root .menu-item,
+#habit-tracker-root .ghost-btn, #habit-tracker-root .link-btn, #habit-tracker-root .danger-btn, #habit-tracker-root .add-habit-btn,
+#habit-tracker-root .freq-opt, #habit-tracker-root .group-head, #habit-tracker-root .habit-main, #habit-tracker-root .habit-meta-row .chip,
+#habit-tracker-root .bar-btn, #habit-tracker-root .search-input, #habit-tracker-root .sort-select, #habit-tracker-root .add-habit-row input,
+#habit-tracker-root .freq-custom input, #habit-tracker-root .freq-custom button, #habit-tracker-root .undo-btn, #habit-tracker-root .hist-day { min-height: 44px; }
+#habit-tracker-root .hist-day, #habit-tracker-root .save-status, #habit-tracker-root #ht-build { font-size: 12px !important; }
+
 @media (pointer: coarse) {
   #habit-tracker-root input, #habit-tracker-root textarea, #habit-tracker-root select { font-size: 16px !important; }
 }
@@ -471,7 +478,7 @@
 
   <section id="ht-view-stats" role="tabpanel" style="display:none;"></section>
 
-  <div style="text-align:center; font-size:11px; color:var(--text-muted); opacity:0.7; margin-top:1.5rem;" id="ht-build">build v22</div>
+  <div style="text-align:center; font-size:11px; color:var(--text-muted); opacity:0.7; margin-top:1.5rem;" id="ht-build">build v23</div>
 </div>
 
 <script>
@@ -580,7 +587,7 @@
   let statusView = 'active';
   let timeLimit = 0;        // «маю N хвилин» для барабана; 0 = будь-скільки
   let newFreq = '1';        // частота нової звички: число днів, 'once' або ''
-  let doneOpen = false, pausedOpen = false;
+  let doneOpen = false, pausedOpen = false, planDoneOpen = false;
   let shownIds = [];        // що зараз видно у списку («Вибрати всі» діє лише на це)
   let histOffset = 0, histDay = null, remindOpen = false, minutesOpen = false;
   let wizard = null;        // 'freq' | 'stale'
@@ -810,7 +817,7 @@
   // --- Версія ---
   // Телефон може днями тримати стару сторінку (кеш браузера, відкрита вкладка). Порівнюємо свій
   // номер із тим, що зараз лежить на сервері. Номер — єдине джерело для підпису внизу.
-  const BUILD = 22;
+  const BUILD = 23;
   function showUpdate(n){
     const box = document.getElementById('ht-update'), btn = document.getElementById('ht-update-btn');
     if (!box || !btn) return;
@@ -1218,9 +1225,13 @@
     list.innerHTML = '';
     const group = (title, items, kind) => {
       if (!items.length) return;
-      const head = document.createElement('div'); head.className = 'plan-group'; head.textContent = title + ' · ' + items.length;
+      const fold = kind === 'done';
+      const head = document.createElement(fold ? 'button' : 'div');
+      head.className = fold ? 'group-head' : 'plan-group';
+      head.textContent = (fold ? (planDoneOpen ? '▾ ' : '▸ ') : '') + title + ' · ' + items.length;
+      if (fold){ head.type = 'button'; head.setAttribute('aria-expanded', String(planDoneOpen)); head.onclick = () => { planDoneOpen = !planDoneOpen; renderPlan(); }; }
       list.appendChild(head);
-      items.forEach(h => list.appendChild(buildPlanRow(h, kind)));
+      if (!fold || planDoneOpen) items.forEach(h => list.appendChild(buildPlanRow(h, kind)));
     };
     group('Обрано', p.queued, 'queued');
     group('Пора', p.due, 'due');
@@ -1368,7 +1379,7 @@
     if (!h || isSpinning) return;
     const wrap = document.createElement('div'); wrap.className = 'spin-result';
     // назву вже видно в барабані — тут лише куди вона поділась
-    wrap.appendChild(document.createTextNode('Додано вгорі в «Обране»' + (dueInfo(h) ? ' · пора за частотою' : '')));
+    wrap.appendChild(document.createTextNode('Додано вгорі в «Обрано»' + (dueInfo(h) ? ' · пора за частотою' : '')));
     const actions = document.createElement('div'); actions.className = 'spin-result-actions';
     const again = document.createElement('button'); again.type = 'button'; again.className = 'ghost-btn'; again.textContent = 'Перекрутити';
     again.onclick = () => reroll(h.id);
@@ -1499,11 +1510,11 @@
     if (cat && !open) add(cat.name, 'sub-cat', catColor(cat));   // у розгорнутому рядку категорію показує плашка
     if (dueInfo(h)) add('пора', 'sub-due');
     const every = everyDaysOf(h);
-    if (every) add(every === 1 ? 'щодня' : 'раз на ' + every + ' дн.');
+    if (every && !open) add(every === 1 ? 'щодня' : 'раз на ' + every + ' дн.');
     const lvl = neglectLevel(h);
     add(lastDoneLabel(h.id), lvl === 2 ? 'sub-hot' : lvl === 1 ? 'sub-warm' : '');
-    if (h.once) add('разова');
-    const min = minutesOf(h); if (min) add(min + ' хв');
+    if (h.once && !open) add('разова');
+    const min = minutesOf(h); if (min && !open) add(min + ' хв');
     if (h.paused) add('на паузі');
     const st = streakLabel(h);
     if (st) add(st);
@@ -1878,7 +1889,8 @@
     const card = (text, label, kind) => { const c = el('div', 'suggest'); c.appendChild(el('span', '', text)); c.appendChild(button(label, () => { wizard = kind; renderSuggest(); })); box.appendChild(c); };
     const stale = wizardList('stale').length, nofreq = wizardList('freq').length;
     const active = habits.filter(isActive).length;
-    if (stale) card(STALE_DAYS + '+ днів без виконання: ' + stale + '. Може, частину на паузу?', 'Розібрати', 'stale');
+    if (stale) card(STALE_DAYS + '+ днів без виконання: ' + stale + '. Може, частину на паузу?' +
+      (active > ACTIVE_HINT ? ' Зараз активних ' + active + ', а для фокусу варто близько ' + ACTIVE_HINT + '.' : ''), 'Розібрати', 'stale');
     else if (active > ACTIVE_HINT && nofreq) card('Активних ' + active + '. Щоб фокус не розмивався, тримай близько ' + ACTIVE_HINT + '.', 'Розібрати', 'freq');
     if (nofreq) card('Без частоти: ' + nofreq + '. Без неї звичка не потрапляє в «пора».', 'Задати', 'freq');
   }
@@ -2304,7 +2316,7 @@
     const saved = wheelQueue.slice();
     saved.forEach(id => queueSet(id, false));
     persist(); render();
-    showUndo('Чергу очищено (' + saved.length + ')', () => {
+    showUndo('Обране очищено (' + saved.length + ')', () => {
       saved.filter(id => !isDoneToday(id)).forEach((id, i) => queueSet(id, true, i));
       persist(); render();
     });
@@ -2352,7 +2364,7 @@
     const el = (tag, cls, text) => { const x = document.createElement(tag); x.className = cls; if (text) x.textContent = text; return x; };
     panel.appendChild(el('div', 'reset-title', size.marks ? 'Стерти всю історію виконань?' : 'Історія вже порожня'));
     if (size.marks){
-      panel.appendChild(el('div', 'reset-text', 'Зникнуть відмітки: ' + size.marks + ' (днів: ' + size.days + '), а з ними серії й лічильники. Також очиститься черга. Самі звички залишаться. Копія збережеться на цьому пристрої — повернути можна через меню ⋯.'));
+      panel.appendChild(el('div', 'reset-text', 'Зникнуть відмітки: ' + size.marks + ' (днів: ' + size.days + '), а з ними серії й лічильники. Також очиститься список обраного. Самі звички залишаться. Копія збережеться на цьому пристрої — повернути можна через меню ⋯.'));
     }
     const actions = el('div', 'reset-actions');
     const cancel = el('button', 'add-habit-btn', size.marks ? 'Скасувати' : 'Закрити'); cancel.type = 'button'; cancel.onclick = closeResetPanel;
