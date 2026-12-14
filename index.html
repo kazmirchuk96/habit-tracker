@@ -6,6 +6,13 @@
 <link rel="preconnect" href="https://script.googleusercontent.com">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Звички</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#0F0E0A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Звички">
 <style>
   html, body { margin: 0; padding: 0; background: #0F0E0A; display: flex; justify-content: center; }
   body { padding: 24px 16px; box-sizing: border-box; width: 100%; }
@@ -51,12 +58,6 @@
 #habit-tracker-root .sync-banner.error .sync-dot { background: #F0937A; animation: none; }
 @keyframes ht-pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #habit-tracker-root .sync-dot { animation: none; } }
-/* Поки свіжі дані не отримано, показана копія — лише для перегляду: усе, крім меню, не реагує на дотики. */
-#habit-tracker-root.ht-stale button, #habit-tracker-root.ht-stale input, #habit-tracker-root.ht-stale select,
-#habit-tracker-root.ht-stale textarea, #habit-tracker-root.ht-stale .habit-item, #habit-tracker-root.ht-stale .toggle-switch,
-#habit-tracker-root.ht-stale .chip { pointer-events: none; }
-#habit-tracker-root.ht-stale .menu-wrap, #habit-tracker-root.ht-stale .menu-wrap * { pointer-events: auto; }
-#habit-tracker-root.ht-stale #ht-habits-list, #habit-tracker-root.ht-stale .hero-card { opacity: 0.7; }
 #habit-tracker-root .save-status { font-size: 11px; color: var(--text-muted); }
 
 #habit-tracker-root .wheel-controls-row { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--text-muted); margin-bottom: 4px; flex-wrap: wrap; gap: 8px; }
@@ -92,7 +93,7 @@
 #habit-tracker-root .queue-clear-btn { font-size: 12.5px; color: var(--text-primary); background: var(--surface-1); border: 0.5px solid var(--border-strong); border-radius: 10px; min-height: 36px; padding: 0 12px; cursor: pointer; font-family: inherit; }
 #habit-tracker-root .queue-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--surface-1); border-radius: 10px; margin-bottom: 6px; }
 #habit-tracker-root .queue-main { flex: 1; min-width: 0; }
-#habit-tracker-root .queue-text { display: block; font-size: 13px; }
+#habit-tracker-root .queue-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 1.35; }
 #habit-tracker-root .queue-cat { display: block; font-size: 11px; margin-top: 2px; }
 #habit-tracker-root .cat-chip { font-weight: 500; }
 #habit-tracker-root .cat-chip.empty { background: transparent; border: 0.5px dashed var(--border-strong); color: var(--text-muted); font-weight: 400; }
@@ -107,7 +108,7 @@
 #habit-tracker-root .add-habit-row { display: flex; gap: 8px; margin-bottom: 12px; }
 #habit-tracker-root .add-habit-row input { flex: 1; border: 0.5px solid var(--border); border-radius: 10px; padding: 0 14px; height: 40px; background: var(--surface-2); color: var(--text-primary); font-size: 13.5px; font-family: inherit; min-width: 0; }
 #habit-tracker-root .add-habit-row input:focus { outline: none; border-color: #1D9E75; }
-#habit-tracker-root .add-habit-btn { border: none; border-radius: 10px; padding: 0 18px; height: 40px; background: #2FBE93; color: #0F0E0A; font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; font-family: inherit; }
+#habit-tracker-root .add-habit-btn { border: none; border-radius: 10px; padding: 0 18px; height: 40px; background: rgba(47,190,147,0.16); color: #6EE7C0; font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; font-family: inherit; }
 #habit-tracker-root .add-habit-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 #habit-tracker-root .list-toolbar { display: flex; gap: 8px; margin-bottom: 8px; }
 #habit-tracker-root .list-toolbar .sort-select { flex: 1 1 0; min-width: 0; height: 40px; }
@@ -132,7 +133,7 @@
 #habit-tracker-root .due-chip { background: rgba(240,147,122,0.16); color: #F0937A; font-weight: 500; }
 #habit-tracker-root .freq-chip { cursor: pointer; background: rgba(144,137,224,0.16); color: #B5AFF0; user-select: none; }
 #habit-tracker-root .done-btn { border-radius: 50%; width: 34px; height: 34px; border: 1.5px solid var(--border-strong); background: var(--surface-2); color: var(--text-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.15s; flex-shrink: 0; }
-#habit-tracker-root .done-btn.on { background: #2FBE93; border-color: #2FBE93; color: #0F0E0A; }
+#habit-tracker-root .done-btn.on { background: rgba(47,190,147,0.18); border-color: transparent; color: #6EE7C0; }
 #habit-tracker-root .done-btn.small { width: 28px; height: 28px; }
 #habit-tracker-root .empty-state { text-align: center; padding: 2rem 1rem; color: var(--text-muted); font-size: 13px; }
 
@@ -199,7 +200,7 @@
 #habit-tracker-root .reset-actions .add-habit-btn { flex: 1; }
 #habit-tracker-root .undo-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: calc(100% - 32px); max-width: 440px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 14px; background: #2B2821; border: 0.5px solid var(--border-strong); box-shadow: 0 8px 24px rgba(0,0,0,0.45); z-index: 50; font-size: 13px; }
 #habit-tracker-root .undo-text { flex: 1; min-width: 0; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-#habit-tracker-root .undo-btn { border: none; border-radius: 10px; padding: 0 14px; height: 40px; background: #2FBE93; color: #0F0E0A; font-weight: 600; font-size: 13px; font-family: inherit; cursor: pointer; flex-shrink: 0; }
+#habit-tracker-root .undo-btn { border: none; border-radius: 10px; padding: 0 14px; height: 40px; background: rgba(47,190,147,0.16); color: #6EE7C0; font-weight: 600; font-size: 13px; font-family: inherit; cursor: pointer; flex-shrink: 0; }
 #habit-tracker-root .undo-close { border: none; background: none; color: var(--text-muted); width: 32px; height: 40px; cursor: pointer; font-size: 14px; flex-shrink: 0; }
 
 #habit-tracker-root #ht-overview-cards { margin-bottom: 1.25rem; }
@@ -211,7 +212,7 @@
 #habit-tracker-root .day-note { font-size: 11.5px; color: var(--text-muted); }
 #habit-tracker-root .list-bar { display: flex; gap: 8px; margin-bottom: 10px; }
 #habit-tracker-root .bar-btn { position: relative; flex-shrink: 0; width: 44px; height: 40px; display: flex; align-items: center; justify-content: center; border: 0.5px solid var(--border-strong); border-radius: 10px; background: var(--surface-2); color: var(--text-primary); cursor: pointer; }
-#habit-tracker-root .bar-btn.primary { background: #2FBE93; border-color: #2FBE93; color: #0F0E0A; }
+#habit-tracker-root .bar-btn.primary { color: #6EE7C0; }
 #habit-tracker-root .bar-btn.open { border-color: var(--text-secondary); }
 #habit-tracker-root .bar-btn.marked::after { content: ''; position: absolute; top: 6px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: #2FBE93; }
 #habit-tracker-root .tool-panel { margin-bottom: 12px; padding: 10px; border-radius: 12px; background: var(--surface-1); border: 0.5px solid var(--border); }
@@ -249,6 +250,13 @@
 /* 20. пошук */
 #habit-tracker-root .search-input { flex: 1; min-width: 0; box-sizing: border-box; height: 40px; border: 0.5px solid var(--border); border-radius: 10px; padding: 0 14px; background: var(--surface-2); color: var(--text-primary); font-size: 13.5px; font-family: inherit; }
 #habit-tracker-root .search-input:focus { outline: none; border-color: #1D9E75; }
+
+#habit-tracker-root .save-error { position: fixed; left: 50%; transform: translateX(-50%); top: calc(10px + env(safe-area-inset-top, 0px)); width: calc(100% - 24px); max-width: 460px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 14px; background: #4A2119; border: 1px solid #F0937A; color: #FFE1D9; font-size: 13px; line-height: 1.35; box-shadow: 0 8px 24px rgba(0,0,0,0.45); z-index: 60; }
+#habit-tracker-root .save-error-text { flex: 1; min-width: 0; }
+#habit-tracker-root .save-error-btn { border: none; border-radius: 10px; height: 40px; padding: 0 14px; background: #F0937A; color: #1A0B07; font-weight: 700; font-size: 13px; font-family: inherit; cursor: pointer; flex-shrink: 0; }
+#habit-tracker-root .save-error-btn:disabled { opacity: 0.6; }
+
+#habit-tracker-root .update-banner { display: flex; align-items: center; gap: 10px; margin-bottom: 1rem; padding: 8px 8px 8px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border-strong); font-size: 13px; }
 
 @media (pointer: coarse) {
   #habit-tracker-root input, #habit-tracker-root textarea, #habit-tracker-root select { font-size: 16px !important; }
@@ -298,6 +306,16 @@
     <span class="undo-text" id="ht-undo-text"></span>
     <button type="button" class="undo-btn" id="ht-undo-btn">Повернути</button>
     <button type="button" class="undo-close" id="ht-undo-close" aria-label="Закрити">✕</button>
+  </div>
+
+  <div class="update-banner" id="ht-update" style="display:none;">
+    <span class="save-error-text">Є нова версія трекера.</span>
+    <button type="button" class="undo-btn" id="ht-update-btn">Оновити</button>
+  </div>
+
+  <div class="save-error" id="ht-save-error" role="alert" style="display:none;">
+    <span class="save-error-text">Не збережено в Таблицю. Не закривай сторінку.</span>
+    <button type="button" class="save-error-btn" id="ht-save-retry">Повторити</button>
   </div>
 
   <div class="sync-banner" id="ht-sync-banner"><span class="sync-dot"></span><span class="sync-banner-text">Завантажуємо з Таблиці…</span></div>
@@ -383,7 +401,7 @@
 
   <div id="ht-habits-list"><div class="empty-state">Завантажуємо звички з Таблиці…</div></div>
 
-  <div style="text-align:center; font-size:10px; color:var(--text-muted); opacity:0.5; margin-top:1.5rem;">build v18</div>
+  <div style="text-align:center; font-size:10px; color:var(--text-muted); opacity:0.5; margin-top:1.5rem;" id="ht-build">build v20</div>
 </div>
 
 <script>
@@ -492,6 +510,11 @@
   let settings = { catColors: {} };  // налаштування (зараз лише кольори категорій)
   let confirmDeleteId = null;
   let undoTimer = null;
+  const OPS_KEY = 'ht-pending-v1';
+  let pendingOps = [];      // дії, які ще не підтверджені Таблицею (переживають перезавантаження)
+  let loadingNow = false;
+  let saveSeq = 0;          // лише відповідь на останній запис керує смужкою помилки
+  let saveFailed = false;
   let undoAction = null;
   let resetPanelTimer = null;
   let bulkAddOpen = false;
@@ -564,20 +587,98 @@
     if (t) t.textContent = text || '';
   }
 
+  function setSaveError(failed){
+    saveFailed = failed;
+    const box = document.getElementById('ht-save-error');
+    if (box) box.style.display = failed ? 'flex' : 'none';
+  }
+  async function retrySave(){
+    const btn = document.getElementById('ht-save-retry');
+    if (btn){ btn.disabled = true; btn.textContent = 'Зберігаю…'; }
+    await persist();
+    if (btn){ btn.disabled = false; btn.textContent = 'Повторити'; }
+  }
+
+  // --- Черга дій ---
+  // Відмітки й чергу «Обрано зараз» можна міняти й поки Таблиця не відповіла, і без мережі:
+  // кожна така дія записується тут, після завантаження накладається на свіжі дані й надсилається.
+  // Дії ідемпотентні (встановити/зняти), тож повторне накладання безпечне.
+  function readOps(){ try { const a = JSON.parse(localStorage.getItem(OPS_KEY)); return Array.isArray(a) ? a : []; } catch(e){ return []; } }
+  function writeOps(){ try { localStorage.setItem(OPS_KEY, JSON.stringify(pendingOps)); } catch(e){} }
+  function applyOp(op){
+    if (!op || !habits.some(h => h.id === op.id)) return;
+    if (op.t === 'done'){
+      const arr = logs[op.id] || [], i = arr.indexOf(op.date);
+      if (op.v && i === -1){ arr.push(op.date); arr.sort(); if (op.date === todayStr()) wheelQueue = wheelQueue.filter(q => q !== op.id); }
+      else if (!op.v && i !== -1) arr.splice(i, 1);
+      if (arr.length) logs[op.id] = arr; else delete logs[op.id];
+    } else if (op.t === 'queue'){
+      const i = wheelQueue.indexOf(op.id);
+      if (op.v && i === -1) wheelQueue.splice(op.pos >= 0 ? op.pos : wheelQueue.length, 0, op.id);
+      else if (!op.v && i !== -1) wheelQueue.splice(i, 1);
+    }
+  }
+  function recordOp(op){ pendingOps.push(op); writeOps(); applyOp(op); }
+  function queueSet(id, on, pos){ recordOp({ t: 'queue', id: id, v: on, pos: pos }); }
+  // Решта змін (назви, видалення, частота…) потребує свіжих даних: кажемо про це, а не мовчимо.
+  function blocked(){
+    if (!staleMode) return false;
+    showUndo(loadedOnce ? 'Зачекай секунду — оновлюю з Таблиці' : 'Зачекай: ще нема даних з Таблиці. Відмітки можна ставити вже зараз.', null);
+    return true;
+  }
+  // --- Версія ---
+  // Телефон може днями тримати стару сторінку (кеш браузера, відкрита вкладка). Порівнюємо свій
+  // номер із тим, що зараз лежить на сервері. Номер — єдине джерело для підпису внизу.
+  const BUILD = 20;
+  function showUpdate(n){
+    const box = document.getElementById('ht-update'), btn = document.getElementById('ht-update-btn');
+    if (!box || !btn) return;
+    btn.onclick = () => location.replace(location.pathname + '?v=' + n);
+    box.style.display = 'flex';
+  }
+  async function checkVersion(atStart){
+    if (!/^https?:$/.test(location.protocol)) return;
+    try {
+      const r = await fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' });
+      const m = (await r.text()).match(/const BUILD = (\d+);/);
+      const n = m ? Number(m[1]) : 0;
+      if (n <= BUILD) return;
+      // на самому старті оновлюємось мовчки, але лише раз на версію (щоб не зациклитись)
+      let tried = true;
+      try { tried = sessionStorage.getItem('ht-reloaded') === String(n); sessionStorage.setItem('ht-reloaded', String(n)); } catch(e){}
+      if (atStart && !tried) location.replace(location.pathname + '?v=' + n);
+      else showUpdate(n);
+    } catch(e){}
+  }
+
+  async function reload(){
+    if (loadingNow) return;
+    loadingNow = true;
+    try { await loadState(); } finally { loadingNow = false; }
+  }
+
   async function persist(){
     if (staleMode){ showSaveStatus('Дочекайся завантаження з Таблиці — запис поки заборонено', true); return false; }
     showSaveStatus('Збереження в Google Таблицю…');
+    const seq = ++saveSeq;
+    const sent = pendingOps.length;
     try {
       const res = await fetch(SHEET_API_URL, {
         method: 'POST',
         body: JSON.stringify({ habits: habits, logs: logs, queue: wheelQueue, settings: settings })
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
+      // при винятку в скрипті Apps Script відповідає 200 з HTML-сторінкою — це теж невдача
+      const reply = await res.json();
+      if (!reply || reply.error) throw new Error('bad reply');
+      pendingOps.splice(0, sent); writeOps();
       writeCache();
       showSaveStatus('Синхронізовано з Google Таблицею ✓');
+      if (seq === saveSeq) setSaveError(false);
       return true;
     } catch(e){
       showSaveStatus('Помилка синхронізації з Таблицею', true);
+      if (seq === saveSeq) setSaveError(true);
       return false;
     }
   }
@@ -602,10 +703,14 @@
         const srv = normalizeSettings(parsed.settings);
         if (Object.keys(srv.catColors).length || !Object.keys(settings.catColors).length){ settings = srv; writeLocalSettings(); }
       }
+      pendingOps.forEach(applyOp);
       loadedOnce = true;
       setStale(false);
+      setSaveError(false);
       if (!habits.length){
         seedDefaults();
+        await persist();
+      } else if (pendingOps.length){
         await persist();
       } else {
         showSaveStatus('Синхронізовано з Google Таблицею ✓');
@@ -617,7 +722,7 @@
       if (!loadedOnce){
         // Жодного разу не завантажили: лишаємо режим «лише перегляд», щоб порожній стан
         // не перезаписав Таблицю при першій же дії.
-        setStale(true, (emptyServer ? 'Таблиця повернула порожній список — дані не змінено.' : 'Не вдалося завантажити з Таблиці.') + ' Меню ⋯ → «Оновити з Таблиці».', true);
+        setStale(true, emptyServer ? 'Таблиця повернула порожній список — дані не змінено. Меню ⋯ → «Оновити з Таблиці».' : 'Нема зв’язку з Таблицею. Відмітки й чергу збережу тут і надішлю, щойно з’явиться.', true);
         if (!habits.length){
           const list = document.getElementById('ht-habits-list');
           if (list) list.innerHTML = '<div class="empty-state">Не вдалося завантажити звички. Відкрий меню ⋯ → «Оновити з Таблиці».</div>';
@@ -632,22 +737,15 @@
   function isDoneToday(id){ return (logs[id] || []).indexOf(todayStr()) !== -1; }
   // Єдине місце, де ставиться/знімається відмітка. date = 'YYYY-MM-DD'.
   function setDone(id, date, value, offerUndo){
-    if (staleMode) return;
-    const queuePos = wheelQueue.indexOf(id);
-    const arr = logs[id] || [];
-    const idx = arr.indexOf(date);
-    if (value && idx === -1){
-      arr.push(date); arr.sort();
-      if (date === todayStr()) wheelQueue = wheelQueue.filter(q => q !== id); // виконана — виходить із черги
-    } else if (!value && idx !== -1){
-      arr.splice(idx, 1);
-    }
-    if (arr.length) logs[id] = arr; else delete logs[id];
-    persist(); render();
     const h = habits.find(x => x.id === id);
-    if (offerUndo && value && h) showUndo('«' + truncateLabel(h.text) + '» виконано', () => {
-      setDone(id, date, false, false);
-      if (queuePos !== -1 && wheelQueue.indexOf(id) === -1){ wheelQueue.splice(queuePos, 0, id); persist(); render(); }
+    if (!h || ((logs[id] || []).indexOf(date) !== -1) === value) return;
+    const queuePos = wheelQueue.indexOf(id);
+    recordOp({ t: 'done', id: id, date: date, v: value });
+    persist(); render();
+    if (offerUndo && value) showUndo('«' + truncateLabel(h.text) + '» виконано', () => {
+      recordOp({ t: 'done', id: id, date: date, v: false });
+      if (queuePos !== -1 && date === todayStr()) queueSet(id, true, queuePos);
+      persist(); render();
     });
   }
   function toggleDoneToday(id){ setDone(id, todayStr(), !isDoneToday(id), true); }
@@ -767,12 +865,14 @@
   function catColor(c){ return settings.catColors[c.name] || c.color; }
   function categoryColor(h){ const c = categoryOf(h); return c ? catColor(c) : NO_CATEGORY_COLOR; }
   function setCategoryColor(name, color){
+    if (blocked()) return;
     if (color) settings.catColors[name] = color; else delete settings.catColors[name];
     catPickerId = null;
     writeLocalSettings(); persist(); render();
   }
   function toggleCatPicker(id){ catPickerId = (catPickerId === id) ? null : id; freqPickerId = null; render(); }
   function setHabitCategory(id, name){
+    if (blocked()) return;
     const h = habits.find(x => x.id === id);
     if (!h) return;
     if (name) h.category = name; else delete h.category;   // null = знову автоматично
@@ -984,7 +1084,7 @@
 
   function showWheelResult(h){
     lastPickedId = h.id;
-    if (wheelQueue.indexOf(h.id) === -1) wheelQueue.push(h.id);
+    if (wheelQueue.indexOf(h.id) === -1) queueSet(h.id, true);
     persist();
     render();
   }
@@ -1006,25 +1106,24 @@
     wrap.appendChild(actions); box.appendChild(wrap);
   }
   function reroll(id){
-    if (staleMode || isSpinning) return;
+    if (isSpinning) return;
     if (!habits.some(h => isWheelEligible(h) && h.id !== id && wheelQueue.indexOf(h.id) === -1 && !skippedToday.has(h.id))){
       showUndo('Інших звичок у барабані немає', null); return;
     }
-    wheelQueue = wheelQueue.filter(q => q !== id);
+    queueSet(id, false);
     lastPickedId = null; skipOnce = id;
     render(); spin();
     skipOnce = null;
   }
   function notNow(id){
-    if (staleMode) return;
     const pos = wheelQueue.indexOf(id);
-    wheelQueue = wheelQueue.filter(q => q !== id);
+    queueSet(id, false);
     skippedToday.add(id); lastPickedId = null;
     persist(); render();
     const h = habits.find(x => x.id === id);
     if (h) showUndo('«' + truncateLabel(h.text) + '» відкладено до завтра', () => {
       skippedToday.delete(id);
-      if (wheelQueue.indexOf(id) === -1) wheelQueue.splice(Math.max(pos, 0), 0, id);
+      queueSet(id, true, Math.max(pos, 0));
       persist(); render();
     });
   }
@@ -1050,11 +1149,10 @@
     const rmBtn = document.createElement('button'); rmBtn.type = 'button'; rmBtn.className = 'icon-btn'; rmBtn.title = 'Прибрати з черги';
     rmBtn.innerHTML = icon('x', 14);
     rmBtn.onclick = () => {
-      if (staleMode) return;
       const pos = wheelQueue.indexOf(id);
-      wheelQueue = wheelQueue.filter(q => q !== id); persist(); render();
+      queueSet(id, false); persist(); render();
       showUndo('«' + truncateLabel(h.text) + '» прибрано з черги', () => {
-        if (wheelQueue.indexOf(id) === -1) wheelQueue.splice(pos, 0, id);
+        queueSet(id, true, pos);
         persist(); render();
       });
     };
@@ -1095,6 +1193,7 @@
   // --- Швидкий вибір частоти (під рядком звички) ---
   const FREQ_PRESETS = [[1, 'щодня'], [3, 'раз на 3 дні'], [7, 'раз на тиждень'], [14, 'раз на 2 тижні'], [30, 'раз на місяць']];
   function setEveryDays(id, n){
+    if (blocked()) return;
     const h = habits.find(x => x.id === id);
     if (!h) return;
     if (n) h.everyDays = n; else delete h.everyDays;
@@ -1220,7 +1319,7 @@
       input.value = editDraft !== null ? editDraft : h.text;
       input.setAttribute('enterkeyhint', 'done'); input.setAttribute('aria-label', 'Назва звички');
       const save = () => {
-        if (staleMode) return;   // іде оновлення з Таблиці: редактор лишається відкритим
+        if (blocked()) return;   // редактор лишається відкритим
         const v = input.value.replace(/\s*\n\s*/g, ' ').trim();
         if (v) h.text = v;
         editingId = null; editDraft = null; persist(); render();
@@ -1245,6 +1344,7 @@
       const btnRow = document.createElement('div'); btnRow.style.cssText = 'display:flex; gap:8px; margin-top:10px;';
       const yesBtn = document.createElement('button'); yesBtn.type = 'button'; yesBtn.className = 'spin-secondary-btn'; yesBtn.style.color = '#F0937A'; yesBtn.textContent = 'Так, видалити';
       yesBtn.onclick = () => {
+        if (blocked()) return;
         habits = habits.filter(x => x.id !== id);
         delete logs[id];
         wheelQueue = wheelQueue.filter(q => q !== id);
@@ -1370,7 +1470,7 @@
   }
 
   function addHabit(){
-    if (staleMode) return;
+    if (blocked()) return;
     const input = document.getElementById('ht-new-habit-input');
     if (!input) return;
     const v = input.value.trim();
@@ -1401,7 +1501,7 @@
   }
 
   function addHabitsBulk(){
-    if (staleMode) return;
+    if (blocked()) return;
     const ta = document.getElementById('ht-bulk-add-textarea');
     if (!ta) return;
     const parsed = parseBulkHabits(ta.value);
@@ -1493,6 +1593,7 @@
   }
 
   function bulkDeleteSelected(){
+    if (blocked()) return;
     const ids = Array.from(selectedIds).filter(id => habits.some(h => h.id === id));
     if (!ids.length) return;
     const doomed = new Set(ids);
@@ -1510,6 +1611,7 @@
   // Панель будується заново лише при зміні стану (відкрито / «інше…»), а не на кожен
   // дотик по звичці: інакше скидалось би число, яке вводять у полі «інше…».
   function applyFreqToSelected(n){
+    if (blocked()) return;
     let count = 0;
     habits.forEach(h => {
       if (!selectedIds.has(h.id)) return;
@@ -1622,19 +1724,18 @@
   }
   function setInWheel(id, inWheel, offerUndo){
     const h = habits.find(x => x.id === id);
-    if (!h || staleMode) return;
+    if (!h || blocked()) return;
     h.wheel = !!inWheel;
     persist(); render();
     if (offerUndo) showUndo('«' + truncateLabel(h.text) + '» ' + (inWheel ? 'знову в барабані' : 'прибрано з барабана'), () => setInWheel(id, !inWheel, false));
   }
   function clearQueue(){
-    if (staleMode || !wheelQueue.length) return;
+    if (!wheelQueue.length) return;
     const saved = wheelQueue.slice();
-    wheelQueue = [];
+    saved.forEach(id => queueSet(id, false));
     persist(); render();
     showUndo('Чергу очищено (' + saved.length + ')', () => {
-      const back = saved.filter(id => habits.some(h => h.id === id) && !isDoneToday(id));
-      wheelQueue = back.concat(wheelQueue.filter(id => back.indexOf(id) === -1));
+      saved.filter(id => !isDoneToday(id)).forEach((id, i) => queueSet(id, true, i));
       persist(); render();
     });
   }
@@ -1675,7 +1776,7 @@
   }
   function openResetPanel(){
     const panel = document.getElementById('ht-reset-panel');
-    if (!panel || staleMode) return;
+    if (!panel || blocked()) return;
     closeResetPanel(); hideUndo();
     const size = historySize(logs);
     const el = (tag, cls, text) => { const x = document.createElement(tag); x.className = cls; if (text) x.textContent = text; return x; };
@@ -1698,7 +1799,7 @@
     panel.scrollIntoView({ block: 'nearest' });
   }
   function resetHistory(){
-    if (staleMode) return;
+    if (blocked()) return;
     const prev = readResetBackup();   // повторне скидання не повинно затерти попередню копію
     const backup = { at: todayStr(), logs: mergeLogs(prev && prev.logs, logs),
                      queue: Array.from(new Set(((prev && prev.queue) || []).concat(wheelQueue))) };
@@ -1715,7 +1816,7 @@
   }
   function restoreHistory(){
     const b = readResetBackup();
-    if (!b || staleMode) return;
+    if (!b || blocked()) return;
     const alive = new Set(habits.map(h => h.id));
     const merged = mergeLogs(logs, b.logs);           // відмітки, зроблені після скидання, лишаються
     Object.keys(merged).forEach(id => { if (!alive.has(id)) delete merged[id]; });
@@ -1804,8 +1905,11 @@
   };
   if ($('ht-spin-btn')) $('ht-spin-btn').onclick = spin;
   if ($('ht-clear-queue-btn')) $('ht-clear-queue-btn').onclick = clearQueue;
-  if ($('ht-undo-btn')) $('ht-undo-btn').onclick = () => { if (staleMode) return; const fn = undoAction; hideUndo(); if (fn) fn(); };
+  if ($('ht-undo-btn')) $('ht-undo-btn').onclick = () => { const fn = undoAction; hideUndo(); if (fn) fn(); };
   if ($('ht-undo-close')) $('ht-undo-close').onclick = () => hideUndo();
+  if ($('ht-save-retry')) $('ht-save-retry').onclick = retrySave;
+  window.addEventListener('online', () => { if (saveFailed) retrySave(); });
+  window.addEventListener('beforeunload', (e) => { if (saveFailed){ e.preventDefault(); e.returnValue = ''; } });
   if ($('ht-add-habit-btn')) $('ht-add-habit-btn').onclick = addHabit;
   if ($('ht-new-habit-input')) $('ht-new-habit-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') addHabit(); });
   if ($('ht-bulk-add-toggle')) $('ht-bulk-add-toggle').onclick = () => setBulkAddOpen(!bulkAddOpen);
@@ -1854,16 +1958,29 @@
   if ($('ht-sort-select')) $('ht-sort-select').addEventListener('change', renderListBar);
 
   settings = readLocalSettings();
+  pendingOps = readOps();
   // Спочатку одразу показуємо збережену копію (якщо є), потім у фоні беремо свіжі дані.
   const cached = readCache();
   if (cached){
     habits = cached.habits.map(normalizeHabit);
     logs = (cached.logs && typeof cached.logs === 'object') ? cached.logs : {};
     wheelQueue = Array.isArray(cached.queue) ? cached.queue.filter(id => habits.some(h => h.id === id)) : [];
+    pendingOps.forEach(applyOp);
     render();
   }
   setStale(true, 'Оновлюємо з Таблиці…');
-  loadState();
+  reload();
+  document.getElementById('ht-build').textContent = 'build v' + BUILD;
+  checkVersion(true);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(false); });
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')){
+    navigator.serviceWorker.register('sw.js').catch(() => {});   // немає sw.js (віджет на чужій сторінці) — не біда
+  }
+  // не вдалося завантажити — пробуємо знову, щойно з'явиться мережа чи повернулись на сторінку
+  const retryLoad = () => { if (staleMode && !loadedOnce) reload(); };
+  window.addEventListener('online', retryLoad);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) retryLoad(); });
+  setInterval(retryLoad, 30000);
 
   // Повернення на вкладку / з фону — основний випадок на телефоні; таймер — для відкритої сторінки.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDayChange(); });
