@@ -5,7 +5,7 @@
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://script.googleusercontent.com">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Звички — Колесо фортуни</title>
+<title>Звички</title>
 <style>
   html, body { margin: 0; padding: 0; background: #0F0E0A; display: flex; justify-content: center; }
   body { padding: 24px 16px; box-sizing: border-box; width: 100%; }
@@ -201,18 +201,41 @@
 #habit-tracker-root .undo-btn { border: none; border-radius: 10px; padding: 0 14px; height: 40px; background: #2FBE93; color: #0F0E0A; font-weight: 600; font-size: 13px; font-family: inherit; cursor: pointer; flex-shrink: 0; }
 #habit-tracker-root .undo-close { border: none; background: none; color: var(--text-muted); width: 32px; height: 40px; cursor: pointer; font-size: 14px; flex-shrink: 0; }
 
+/* Компактний рядок звички: назва + один рядок підпису; решта відкривається дотиком */
+#habit-tracker-root .habit-item { gap: 10px; padding: 8px 10px; border-radius: 12px; margin-bottom: 6px; }
+#habit-tracker-root .habit-line { display: flex; align-items: center; gap: 10px; }
+#habit-tracker-root button.habit-main { flex: 1; min-width: 0; display: block; text-align: left; background: none; border: none; padding: 2px 0; margin: 0; color: inherit; font-family: inherit; cursor: pointer; }
+#habit-tracker-root .habit-sub { display: flex; flex-wrap: wrap; column-gap: 8px; margin-top: 2px; font-size: 11.5px; line-height: 1.35; color: var(--text-muted); }
+#habit-tracker-root .sub-due { color: #F0937A; font-weight: 600; }
+#habit-tracker-root .habit-more { margin-top: 10px; }
+#habit-tracker-root .habit-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+#habit-tracker-root .tool-btn { border: 0.5px solid var(--border-strong); border-radius: 10px; min-height: 38px; padding: 0 12px; background: var(--surface-1); color: var(--text-primary); font-size: 12.5px; font-family: inherit; cursor: pointer; }
+#habit-tracker-root .tool-btn.danger { color: #F0937A; }
+/* 8. довгі назви в барабані — у два рядки */
+#habit-tracker-root .reel-box { height: 72px; }
+#habit-tracker-root .reel-chip { white-space: normal; line-height: 1.25; }
+#habit-tracker-root .reel-chip span, #habit-tracker-root .reel-idle-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: normal; line-height: 1.25; }
+/* 7. щойно обрана звичка в черзі */
+#habit-tracker-root .queue-item.fresh { box-shadow: inset 0 0 0 1.5px #2FBE93; }
+#habit-tracker-root .spin-result { text-align: center; font-size: 12.5px; color: var(--text-secondary); margin-top: 12px; }
+#habit-tracker-root .spin-result strong { color: var(--text-primary); font-weight: 600; }
+#habit-tracker-root .spin-result-actions { display: flex; gap: 8px; margin-top: 8px; }
+#habit-tracker-root .spin-result-actions button { flex: 1; }
+/* 20. пошук */
+#habit-tracker-root .search-input { flex: 1 0 100%; box-sizing: border-box; height: 40px; border: 0.5px solid var(--border); border-radius: 10px; padding: 0 14px; background: var(--surface-2); color: var(--text-primary); font-size: 13.5px; font-family: inherit; }
+#habit-tracker-root .search-input:focus { outline: none; border-color: #1D9E75; }
+
 @media (pointer: coarse) {
   #habit-tracker-root input, #habit-tracker-root textarea, #habit-tracker-root select { font-size: 16px !important; }
 }
 
 @media (max-width: 520px) {
   #habit-tracker-root { padding: 1.1rem; }
-  #habit-tracker-root #ht-overview-cards { grid-template-columns: 1fr 1fr !important; }
+  #habit-tracker-root #ht-overview-cards { gap: 8px !important; }
+  #habit-tracker-root #ht-overview-cards .card { padding: 10px 10px; }
+  #habit-tracker-root #ht-overview-cards .hero-num { font-size: 19px !important; }
   #habit-tracker-root .card { padding: 1rem; }
   #habit-tracker-root .hero-card { padding: 1.1rem 1.2rem; }
-  #habit-tracker-root .reel-box { height: 58px; }
-  #habit-tracker-root .habit-top-row { flex-direction: column; }
-  #habit-tracker-root .habit-actions { align-self: flex-end; }
 }
 </style>
 </head>
@@ -322,6 +345,7 @@
   <div class="select-freq" id="ht-select-freq" style="display:none;"></div>
 
   <div class="list-toolbar">
+    <input type="search" class="search-input" id="ht-search" placeholder="Пошук звички…" aria-label="Пошук звички">
     <select class="sort-select" id="ht-cat-filter" aria-label="Фільтр за категорією"></select>
     <select class="sort-select" id="ht-sort-select">
       <option value="default">Порядок додавання</option>
@@ -332,7 +356,7 @@
   </div>
   <div id="ht-habits-list"><div class="empty-state">Завантажуємо звички з Таблиці…</div></div>
 
-  <div style="text-align:center; font-size:10px; color:var(--text-muted); opacity:0.5; margin-top:1.5rem;">build v16</div>
+  <div style="text-align:center; font-size:10px; color:var(--text-muted); opacity:0.5; margin-top:1.5rem;">build v17</div>
 </div>
 
 <script>
@@ -431,6 +455,10 @@
   let freqPickerId = null; // id звички, під якою відкрито швидкий вибір частоти
   let freqCustom = false;  // true → у цьому виборі показано поле «інше число днів»
   let catPickerId = null;  // id звички, під якою відкрито вибір категорії/кольору
+  let searchText = '';
+  let openId = null;        // звичка з розгорнутими діями
+  let skippedToday = new Set(); // «Не зараз»: не пропонувати до кінця дня
+  let skipOnce = null;      // «Перекрутити»: не повертати ту саму
   let catFilter = '';      // фільтр списку: '' = усі, NO_CATEGORY_NAME = без категорії, інакше ім'я категорії
   let settings = { catColors: {} };  // налаштування (зараз лише кольори категорій)
   let confirmDeleteId = null;
@@ -573,17 +601,27 @@
 
   // --- Stats helpers ---
   function isDoneToday(id){ return (logs[id] || []).indexOf(todayStr()) !== -1; }
-  function toggleDoneToday(id){
-    const arr = logs[id] = logs[id] || [];
-    const t = todayStr();
-    const idx = arr.indexOf(t);
-    if (idx >= 0){
+  // Єдине місце, де ставиться/знімається відмітка. date = 'YYYY-MM-DD'.
+  function setDone(id, date, value, offerUndo){
+    if (staleMode) return;
+    const queuePos = wheelQueue.indexOf(id);
+    const arr = logs[id] || [];
+    const idx = arr.indexOf(date);
+    if (value && idx === -1){
+      arr.push(date); arr.sort();
+      if (date === todayStr()) wheelQueue = wheelQueue.filter(q => q !== id); // виконана — виходить із черги
+    } else if (!value && idx !== -1){
       arr.splice(idx, 1);
-    } else {
-      arr.push(t); arr.sort();
-      wheelQueue = wheelQueue.filter(q => q !== id); // once it's done, it's off today's to-spin queue
     }
+    if (arr.length) logs[id] = arr; else delete logs[id];
+    persist(); render();
+    const h = habits.find(x => x.id === id);
+    if (offerUndo && value && h) showUndo('«' + truncateLabel(h.text) + '» виконано', () => {
+      setDone(id, date, false, false);
+      if (queuePos !== -1 && wheelQueue.indexOf(id) === -1){ wheelQueue.splice(queuePos, 0, id); persist(); render(); }
+    });
   }
+  function toggleDoneToday(id){ setDone(id, todayStr(), !isDoneToday(id), true); }
   function totalCount(id){ return (logs[id] || []).length; }
   function lastDoneDate(id){ const arr = logs[id] || []; return arr.length ? arr[arr.length - 1] : null; }
   function daysSince(dateStr){
@@ -771,6 +809,21 @@
   }
 
   // --- Overview ---
+  function daysBetween(a, b){ return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000); }
+  // Для «раз на N днів» серія — це скільки разів поспіль вклалися в N; дні поспіль тут були б завжди 0–1.
+  function streakLabel(h){
+    const every = everyDaysOf(h);
+    if (every && every > 1){
+      const dates = logs[h.id] || [];
+      if (!dates.length || daysSince(dates[dates.length - 1]) > every) return null;
+      let k = 1;
+      for (let i = dates.length - 1; i > 0 && daysBetween(dates[i - 1], dates[i]) <= every; i--) k++;
+      return k >= 2 ? k + ' ' + pluralUk(k, 'раз', 'рази', 'разів') + ' вчасно' : null;
+    }
+    const n = currentStreak(h.id);
+    return n >= 2 ? n + ' ' + pluralUk(n, 'день', 'дні', 'днів') + ' поспіль' : null;
+  }
+
   function ocard(label, value){
     return '<div class="card" style="padding:1rem 1.1rem; border-radius:16px;">' +
       '<div style="font-size:11.5px; color:var(--text-secondary); margin-bottom:6px;">' + label + '</div>' +
@@ -781,6 +834,8 @@
     if (!el) return;
     const activeCount = habits.length;
     const doneToday = habits.filter(h => isDoneToday(h.id)).length;
+    // план = уже зроблене + те, що «пора» або стоїть у черзі (а не всі звички поспіль)
+    const planned = doneToday + habits.filter(h => !isDoneToday(h.id) && (dueInfo(h) || wheelQueue.indexOf(h.id) !== -1)).length;
     const today = new Date(); today.setHours(0, 0, 0, 0);
     let last7 = 0;
     habits.forEach(h => {
@@ -791,9 +846,9 @@
       });
     });
     el.innerHTML =
-      ocard('Активних звичок', String(activeCount)) +
-      ocard('Виконано сьогодні', doneToday + ' / ' + activeCount) +
-      ocard('Виконань за 7 днів', String(last7));
+      ocard('Звичок', String(activeCount)) +
+      ocard('Зроблено з плану', doneToday + ' / ' + planned) +
+      ocard('За 7 днів', String(last7));
   }
 
   // --- Slot reel (replaces the circular wheel) ---
@@ -805,7 +860,7 @@
   // — це список на виконання, і щоб набрати, скажімо, 10 різних справ, жодна не має
   // випадати вдруге. Повертається в барабан, коли її виконано або прибрано з черги.
   function getWheelCandidates(){
-    return habits.filter(h => isWheelEligible(h) && wheelQueue.indexOf(h.id) === -1);
+    return habits.filter(h => isWheelEligible(h) && wheelQueue.indexOf(h.id) === -1 && !skippedToday.has(h.id) && h.id !== skipOnce);
   }
   function prefersReducedMotion(){
     try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e){ return false; }
@@ -909,19 +964,56 @@
   function showWheelResult(h){
     lastPickedId = h.id;
     if (wheelQueue.indexOf(h.id) === -1) wheelQueue.push(h.id);
-    const box = document.getElementById('ht-wheel-result');
-    if (box){
-      box.innerHTML = '<div style="text-align:center; font-size:12.5px; color:var(--text-secondary); margin-top:12px;">Випало: <strong style="color:var(--text-primary); font-weight:600;">' + escapeHtml(h.text) + '</strong>' + (dueInfo(h) ? ' · пора за частотою' : '') + ' · додано в чергу нижче</div>';
-    }
     persist();
     render();
+  }
+  function renderWheelResult(){
+    const box = document.getElementById('ht-wheel-result');
+    if (!box) return;
+    box.innerHTML = '';
+    const h = lastPickedId && wheelQueue.indexOf(lastPickedId) !== -1 ? habits.find(x => x.id === lastPickedId) : null;
+    if (!h || isSpinning) return;
+    const wrap = document.createElement('div'); wrap.className = 'spin-result';
+    const name = document.createElement('strong'); name.textContent = h.text;
+    wrap.appendChild(document.createTextNode('Випало: ')); wrap.appendChild(name);
+    wrap.appendChild(document.createTextNode((dueInfo(h) ? ' · пора за частотою' : '') + ' · вгорі в «Обрано зараз»'));
+    const actions = document.createElement('div'); actions.className = 'spin-result-actions';
+    const again = document.createElement('button'); again.type = 'button'; again.className = 'ghost-btn'; again.textContent = 'Перекрутити';
+    again.onclick = () => reroll(h.id);
+    const later = document.createElement('button'); later.type = 'button'; later.className = 'ghost-btn'; later.textContent = 'Не зараз';
+    later.onclick = () => notNow(h.id);
+    actions.appendChild(again); actions.appendChild(later);
+    wrap.appendChild(actions); box.appendChild(wrap);
+  }
+  function reroll(id){
+    if (staleMode || isSpinning) return;
+    if (!habits.some(h => isWheelEligible(h) && h.id !== id && wheelQueue.indexOf(h.id) === -1 && !skippedToday.has(h.id))){
+      showUndo('Інших звичок у барабані немає', null); return;
+    }
+    wheelQueue = wheelQueue.filter(q => q !== id);
+    lastPickedId = null; skipOnce = id;
+    render(); spin();
+    skipOnce = null;
+  }
+  function notNow(id){
+    if (staleMode) return;
+    const pos = wheelQueue.indexOf(id);
+    wheelQueue = wheelQueue.filter(q => q !== id);
+    skippedToday.add(id); lastPickedId = null;
+    persist(); render();
+    const h = habits.find(x => x.id === id);
+    if (h) showUndo('«' + truncateLabel(h.text) + '» відкладено до завтра', () => {
+      skippedToday.delete(id);
+      if (wheelQueue.indexOf(id) === -1) wheelQueue.splice(Math.max(pos, 0), 0, id);
+      persist(); render();
+    });
   }
 
   // --- Queue (things picked by the wheel, waiting to be done whenever) ---
   function buildQueueRow(id){
     const h = habits.find(x => x.id === id);
     if (!h) return null;
-    const row = document.createElement('div'); row.className = 'queue-item';
+    const row = document.createElement('div'); row.className = 'queue-item' + (id === lastPickedId ? ' fresh' : '');
     const main = document.createElement('div'); main.className = 'queue-main';
     const text = document.createElement('span'); text.className = 'queue-text'; text.textContent = h.text;
     main.appendChild(text);
@@ -933,11 +1025,19 @@
     row.appendChild(main);
     const doneBtn = document.createElement('button'); doneBtn.type = 'button'; doneBtn.className = 'done-btn small' + (isDoneToday(id) ? ' on' : ''); doneBtn.title = 'Позначити виконаним';
     doneBtn.innerHTML = icon('check', 14);
-    doneBtn.onclick = () => { toggleDoneToday(id); persist(); render(); };
+    doneBtn.onclick = () => toggleDoneToday(id);
     row.appendChild(doneBtn);
     const rmBtn = document.createElement('button'); rmBtn.type = 'button'; rmBtn.className = 'icon-btn'; rmBtn.title = 'Прибрати з черги';
     rmBtn.innerHTML = icon('x', 14);
-    rmBtn.onclick = () => { wheelQueue = wheelQueue.filter(q => q !== id); persist(); render(); };
+    rmBtn.onclick = () => {
+      if (staleMode) return;
+      const pos = wheelQueue.indexOf(id);
+      wheelQueue = wheelQueue.filter(q => q !== id); persist(); render();
+      showUndo('«' + truncateLabel(h.text) + '» прибрано з черги', () => {
+        if (wheelQueue.indexOf(id) === -1) wheelQueue.splice(pos, 0, id);
+        persist(); render();
+      });
+    };
     row.appendChild(rmBtn);
     return row;
   }
@@ -948,10 +1048,10 @@
     wheelQueue = valid;
     list.innerHTML = '';
     if (!valid.length){
-      list.innerHTML = '<div class="empty-state" style="padding:0.75rem 0.5rem;">Ще нічого не обрано — крутни колесо кілька разів, щоб зібрати собі список на зараз.</div>';
+      list.innerHTML = '<div class="empty-state" style="padding:0.75rem 0.5rem;">Ще нічого не обрано — крутни барабан кілька разів, щоб зібрати собі список на зараз.</div>';
       return;
     }
-    valid.forEach(id => { const row = buildQueueRow(id); if (row) list.appendChild(row); });
+    valid.slice().reverse().forEach(id => { const row = buildQueueRow(id); if (row) list.appendChild(row); });  // нові зверху
   }
 
   // --- Habit list management ---
@@ -1034,6 +1134,26 @@
     ta.scrollIntoView({ block: 'center' });
   }
 
+  function buildSubLine(h){
+    const sub = document.createElement('div'); sub.className = 'habit-sub';
+    const add = (text, cls, color) => { const x = document.createElement('span'); x.textContent = text; if (cls) x.className = cls; if (color) x.style.color = color; sub.appendChild(x); };
+    const cat = categoryOf(h);
+    if (cat) add(cat.name, 'sub-cat', catColor(cat));
+    if (dueInfo(h)) add('пора', 'sub-due');
+    const every = everyDaysOf(h);
+    if (every) add(every === 1 ? 'щодня' : 'раз на ' + every + ' дн.');
+    add(lastDoneLabel(h.id));
+    const st = streakLabel(h);
+    if (st) add(st);
+    if (h.wheel === false) add('не в барабані');
+    return sub;
+  }
+  function toggleOpen(id){
+    openId = openId === id ? null : id;
+    freqPickerId = null; freqCustom = false; catPickerId = null;
+    renderHabitsList();
+  }
+
   function buildHabitRow(h){
     const id = h.id;
     const color = categoryColor(h);
@@ -1050,22 +1170,9 @@
       const selAccent = document.createElement('div'); selAccent.className = 'habit-accent'; selAccent.style.background = color;
       row.appendChild(selAccent);
       const selBody = document.createElement('div'); selBody.className = 'habit-body';
-      const selText = document.createElement('div'); selText.className = 'habit-text'; selText.style.marginBottom = '6px'; selText.textContent = h.text;
+      const selText = document.createElement('div'); selText.className = 'habit-text'; selText.textContent = h.text;
       selBody.appendChild(selText);
-      const selMeta = document.createElement('div'); selMeta.className = 'habit-meta-row';
-      const selCat = categoryOf(h);
-      if (selCat) selMeta.appendChild(buildCatChip(selCat));
-      const selLast = document.createElement('span'); selLast.textContent = lastDoneLabel(id);
-      const selEvery = everyDaysOf(h);
-      if (selEvery){
-        const sf = document.createElement('span'); sf.className = 'chip freq-chip'; sf.style.cursor = 'inherit';
-        sf.textContent = selEvery === 1 ? 'щодня' : 'раз на ' + selEvery + ' дн.';
-        selMeta.appendChild(sf);
-      }
-      selMeta.appendChild(selLast);
-      const selTotal = document.createElement('span'); selTotal.textContent = totalCount(id) + 'x всього';
-      selMeta.appendChild(selTotal);
-      selBody.appendChild(selMeta);
+      selBody.appendChild(buildSubLine(h));
       row.appendChild(selBody);
       row.onclick = () => toggleSelected(id);
       return row;
@@ -1121,65 +1228,57 @@
       return row;
     }
 
-    const top = document.createElement('div'); top.className = 'habit-top-row';
+    const line = document.createElement('div'); line.className = 'habit-line';
+    const main = document.createElement('button'); main.type = 'button'; main.className = 'habit-main';
+    main.setAttribute('aria-expanded', openId === id ? 'true' : 'false');
     const textSpan = document.createElement('div'); textSpan.className = 'habit-text'; textSpan.textContent = h.text;
-    top.appendChild(textSpan);
-    const actions = document.createElement('div'); actions.className = 'habit-actions';
+    main.appendChild(textSpan); main.appendChild(buildSubLine(h));
+    main.onclick = () => toggleOpen(id);
     const doneBtn = document.createElement('button'); doneBtn.type = 'button'; doneBtn.className = 'done-btn' + (isDoneToday(id) ? ' on' : ''); doneBtn.title = 'Позначити виконаним сьогодні';
     doneBtn.innerHTML = icon('check', 16);
-    doneBtn.onclick = () => { toggleDoneToday(id); persist(); render(); };
-    const editBtn = document.createElement('button'); editBtn.type = 'button'; editBtn.className = 'icon-btn'; editBtn.title = 'Редагувати'; editBtn.innerHTML = icon('edit', 15);
-    editBtn.onclick = () => startEdit(id);
-    const delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'icon-btn'; delBtn.title = 'Видалити'; delBtn.innerHTML = icon('trash', 15);
-    delBtn.onclick = () => { confirmDeleteId = id; editingId = null; freqPickerId = null; render(); };
-    actions.appendChild(doneBtn); actions.appendChild(editBtn); actions.appendChild(delBtn);
-    top.appendChild(actions);
-    body.appendChild(top);
+    doneBtn.onclick = () => toggleDoneToday(id);
+    line.appendChild(main); line.appendChild(doneBtn);
+    body.appendChild(line);
 
-    const meta = document.createElement('div'); meta.className = 'habit-meta-row';
-    const cat = categoryOf(h);
-    meta.appendChild(buildCatChip(cat, () => toggleCatPicker(id)));
-    const streak = currentStreak(id);
-    if (streak > 0){
-      const sc = document.createElement('span'); sc.className = 'chip streak-chip';
-      sc.textContent = streak + ' ' + pluralUk(streak, 'день', 'дні', 'днів') + ' поспіль';
-      meta.appendChild(sc);
+    if (openId === id){
+      const more = document.createElement('div'); more.className = 'habit-more';
+      const meta = document.createElement('div'); meta.className = 'habit-meta-row';
+      meta.appendChild(buildCatChip(categoryOf(h), () => toggleCatPicker(id)));
+      const every = everyDaysOf(h);
+      const fc = document.createElement('span');
+      fc.className = 'chip freq-chip' + (every ? '' : ' empty');
+      fc.title = 'Як часто робити';
+      fc.textContent = every ? (every === 1 ? 'щодня' : 'раз на ' + every + ' дн.') : 'частота';
+      fc.onclick = () => { freqPickerId = (freqPickerId === id) ? null : id; freqCustom = false; catPickerId = null; render(); };
+      meta.appendChild(fc);
+      const wheelChip = document.createElement('button'); wheelChip.type = 'button';
+      wheelChip.className = 'chip wheel-chip' + (h.wheel !== false ? ' on' : '');
+      wheelChip.setAttribute('role', 'switch'); wheelChip.setAttribute('aria-checked', h.wheel !== false ? 'true' : 'false');
+      const track = document.createElement('span'); track.className = 'mini-track';
+      wheelChip.appendChild(track);
+      wheelChip.appendChild(document.createTextNode(h.wheel !== false ? 'у барабані' : 'не в барабані'));
+      wheelChip.onclick = () => setInWheel(id, h.wheel === false, true);
+      meta.appendChild(wheelChip);
+      const total = totalCount(id);
+      const totalSpan = document.createElement('span'); totalSpan.textContent = total + ' ' + pluralUk(total, 'раз', 'рази', 'разів') + ' всього';
+      meta.appendChild(totalSpan);
+      more.appendChild(meta);
+      if (freqPickerId === id) more.appendChild(buildFreqPicker(h));
+      if (catPickerId === id) more.appendChild(buildCatPicker(h));
+      const tools = document.createElement('div'); tools.className = 'habit-tools';
+      const tool = (label, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tool-btn' + (cls ? ' ' + cls : ''); b.textContent = label; b.onclick = fn; tools.appendChild(b); };
+      tool('Редагувати', '', () => startEdit(id));
+      tool('Видалити', 'danger', () => { confirmDeleteId = id; editingId = null; freqPickerId = null; render(); });
+      more.appendChild(tools);
+      body.appendChild(more);
     }
-    const due = dueInfo(h);
-    if (due){
-      const dc = document.createElement('span'); dc.className = 'chip due-chip';
-      dc.textContent = 'пора'; // без «прострочено»: частоту могли вказати щойно, жодного правила ще не порушено
-      meta.appendChild(dc);
-    }
-    const every = everyDaysOf(h);
-    const fc = document.createElement('span');
-    fc.className = 'chip freq-chip' + (every ? '' : ' empty');
-    fc.title = 'Як часто робити';
-    fc.textContent = every ? (every === 1 ? 'щодня' : 'раз на ' + every + ' дн.') : 'частота';
-    fc.onclick = () => { freqPickerId = (freqPickerId === id) ? null : id; freqCustom = false; catPickerId = null; render(); };
-    meta.appendChild(fc);
-    const lastSpan = document.createElement('span');
-    lastSpan.textContent = lastDoneLabel(id);
-    meta.appendChild(lastSpan);
-    const totalSpan = document.createElement('span'); totalSpan.textContent = totalCount(id) + 'x всього';
-    meta.appendChild(totalSpan);
-    const wheelChip = document.createElement('button'); wheelChip.type = 'button';
-    wheelChip.className = 'chip wheel-chip' + (h.wheel !== false ? ' on' : '');
-    wheelChip.setAttribute('role', 'switch'); wheelChip.setAttribute('aria-checked', h.wheel !== false ? 'true' : 'false');
-    const track = document.createElement('span'); track.className = 'mini-track';
-    wheelChip.appendChild(track);
-    wheelChip.appendChild(document.createTextNode(h.wheel !== false ? 'у колесі' : 'поза колесом'));
-    wheelChip.onclick = () => setInWheel(id, h.wheel === false, true);
-    meta.appendChild(wheelChip);
-    body.appendChild(meta);
-    if (freqPickerId === id) body.appendChild(buildFreqPicker(h));
-    if (catPickerId === id) body.appendChild(buildCatPicker(h));
 
     row.appendChild(body);
     return row;
   }
 
   function habitMatchesFilter(h){
+    if (searchText && String(h.text).toLowerCase().indexOf(searchText) === -1) return false;
     if (!catFilter) return true;
     const c = categoryOf(h);
     return catFilter === NO_CATEGORY_NAME ? !c : (!!c && c.name === catFilter);
@@ -1206,12 +1305,12 @@
     if (!wrap) return;
     wrap.innerHTML = '';
     if (!habits.length){
-      wrap.innerHTML = '<div class="empty-state">Ще немає звичок. Додай першу вище — і зможеш крутити колесо.</div>';
+      wrap.innerHTML = '<div class="empty-state">Ще немає звичок. Додай першу вище — і зможеш крутити барабан.</div>';
       return;
     }
     const visible = getVisibleHabits();
     if (!visible.length){
-      wrap.innerHTML = '<div class="empty-state">У цій категорії немає звичок.</div>';
+      wrap.innerHTML = '<div class="empty-state">' + (searchText ? 'Нічого не знайдено.' : 'У цій категорії немає звичок.') + '</div>';
       return;
     }
     visible.forEach(h => wrap.appendChild(buildHabitRow(h)));
@@ -1457,6 +1556,7 @@
     if (!box) return;
     undoAction = fn;
     document.getElementById('ht-undo-text').textContent = text;
+    const ub = document.getElementById('ht-undo-btn'); if (ub) ub.style.display = fn ? '' : 'none';
     box.style.display = 'flex';
     if (undoTimer) clearTimeout(undoTimer);
     undoTimer = setTimeout(hideUndo, 8000);
@@ -1589,6 +1689,7 @@
     if (today === shownDay || isSpinning || dayRefreshing) return;
     dayRefreshing = true;
     loadedOnce = false;               // до успішного читання поводимось як на старті
+    skippedToday.clear(); lastPickedId = null;
     hideUndo(); closeResetPanel();
     setStale(true, 'Новий день — оновлюємо з Таблиці…');
     render();                         // дата на екрані оновлюється одразу, навіть без мережі
@@ -1620,6 +1721,7 @@
     try {
       renderOverview();
       renderReelIdle();
+      renderWheelResult();
       renderQueue();
       renderBulkAdd();
       renderCatFilter();
@@ -1676,6 +1778,11 @@
       bulkDeleteSelected();
     }
   };
+  if ($('ht-search')) $('ht-search').addEventListener('input', (e) => {
+    searchText = e.target.value.trim().toLowerCase();
+    selectedIds.clear(); disarmBulkDelete();   // той самий захист, що й для фільтра
+    renderSelectBar(); renderHabitsList();
+  });
   if ($('ht-sort-select')) $('ht-sort-select').onchange = (e) => { sortMode = e.target.value; renderHabitsList(); };
   if ($('ht-cat-filter')) $('ht-cat-filter').onchange = (e) => {
     catFilter = e.target.value;
