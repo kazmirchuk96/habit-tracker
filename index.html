@@ -314,8 +314,14 @@
   </div>
 
   <div class="save-error" id="ht-save-error" role="alert" style="display:none;">
-    <span class="save-error-text">Не збережено в Таблицю. Не закривай сторінку.</span>
+    <span class="save-error-text">Ще не надіслано в Таблицю. Зміни збережено на цьому пристрої.</span>
     <button type="button" class="save-error-btn" id="ht-save-retry">Повторити</button>
+  </div>
+
+  <div class="reset-panel" id="ht-key-panel" style="display:none;">
+    <div class="reset-title">Потрібен ключ доступу</div>
+    <div class="reset-text">Таблиця приймає запити лише з ключем. Встав його один раз — він збережеться на цьому пристрої.</div>
+    <div class="add-habit-row"><input type="text" id="ht-key-input" placeholder="Ключ доступу" aria-label="Ключ доступу" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="add-habit-btn" id="ht-key-save">Зберегти</button></div>
   </div>
 
   <div class="sync-banner" id="ht-sync-banner"><span class="sync-dot"></span><span class="sync-banner-text">Завантажуємо з Таблиці…</span></div>
@@ -401,7 +407,7 @@
 
   <div id="ht-habits-list"><div class="empty-state">Завантажуємо звички з Таблиці…</div></div>
 
-  <div style="text-align:center; font-size:10px; color:var(--text-muted); opacity:0.5; margin-top:1.5rem;" id="ht-build">build v20</div>
+  <div style="text-align:center; font-size:10px; color:var(--text-muted); opacity:0.5; margin-top:1.5rem;" id="ht-build">build v21</div>
 </div>
 
 <script>
@@ -510,10 +516,11 @@
   let settings = { catColors: {} };  // налаштування (зараз лише кольори категорій)
   let confirmDeleteId = null;
   let undoTimer = null;
-  const OPS_KEY = 'ht-pending-v1';
-  let pendingOps = [];      // дії, які ще не підтверджені Таблицею (переживають перезавантаження)
+  const STATE_KEY = 'ht-state-v2';   // копія стану + base (що востаннє підтвердила Таблиця)
+  const ACCESS_KEY = 'ht-key';       // ключ доступу до Таблиці, лише на цьому пристрої
+  let base = emptyState();
+  let notes = {};           // { habitId: { 'YYYY-MM-DD': 'текст' } }
   let loadingNow = false;
-  let saveSeq = 0;          // лише відповідь на останній запис керує смужкою помилки
   let saveFailed = false;
   let undoAction = null;
   let resetPanelTimer = null;
@@ -564,16 +571,21 @@
   // Скрипт відповідає 2–3+ с, тож без копії при відкритті видно порожній екран. Копія
   // потрібна лише для показу: поки свіжі дані не отримано (staleMode), запис у Таблицю
   // заборонений, інакше застарілий стан перезаписав би новіший з іншого пристрою.
-  const CACHE_KEY = 'ht-state-v1';
   function readCache(){
     try {
-      const c = JSON.parse(localStorage.getItem(CACHE_KEY));
-      if (c && Array.isArray(c.habits) && c.habits.length) return c;
+      const c = JSON.parse(localStorage.getItem(STATE_KEY));
+      if (c && c.state && c.base) return c;
+      const old = JSON.parse(localStorage.getItem('ht-state-v1'));   // копія попередньої версії
+      if (old && Array.isArray(old.habits) && old.habits.length){
+        const state = normalizeState(old);
+        state.settings = readLocalSettings();
+        return { state: state, base: clone(state) };
+      }
     } catch(e){}
     return null;
   }
   function writeCache(){
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ habits: habits, logs: logs, queue: wheelQueue })); } catch(e){}
+    try { localStorage.setItem(STATE_KEY, JSON.stringify({ state: currentState(), base: base })); } catch(e){}
   }
   function setStale(on, text, isError){
     staleMode = on;
@@ -603,8 +615,100 @@
   // Відмітки й чергу «Обрано зараз» можна міняти й поки Таблиця не відповіла, і без мережі:
   // кожна така дія записується тут, після завантаження накладається на свіжі дані й надсилається.
   // Дії ідемпотентні (встановити/зняти), тож повторне накладання безпечне.
-  function readOps(){ try { const a = JSON.parse(localStorage.getItem(OPS_KEY)); return Array.isArray(a) ? a : []; } catch(e){ return []; } }
-  function writeOps(){ try { localStorage.setItem(OPS_KEY, JSON.stringify(pendingOps)); } catch(e){} }
+  // --- Синхронізація: надсилаємо лише зміни ---
+  // Таблиці йде не весь стан, а різниця між ним і base (тим, що вона підтвердила востаннє);
+  // скрипт накладає її під блокуванням, тож два пристрої не затирають один одного. Зміни,
+  // зроблені без мережі чи під час завантаження, переживають перезавантаження (копія + base).
+  function emptyState(){ return { habits: [], logs: {}, queue: [], notes: {}, settings: { catColors: {} } }; }
+  function clone(x){ return JSON.parse(JSON.stringify(x)); }
+  function currentState(){ return { habits: habits, logs: logs, queue: wheelQueue, notes: notes, settings: settings }; }
+  function normalizeState(raw){
+    const list = Array.isArray(raw.habits) ? raw.habits.map(normalizeHabit) : [];
+    return {
+      habits: list,
+      logs: (raw.logs && typeof raw.logs === 'object') ? raw.logs : {},
+      queue: Array.isArray(raw.queue) ? raw.queue.filter(id => list.some(h => h.id === id)) : [],
+      notes: (raw.notes && typeof raw.notes === 'object') ? raw.notes : {},
+      settings: normalizeSettings(raw.settings)
+    };
+  }
+  // Прийняти новий стан, зберігши самі об'єкти звичок: на них посилаються вже намальовані кнопки.
+  function adopt(next){
+    const old = new Map(habits.map(h => [h.id, h]));
+    habits = next.habits.map(n => {
+      const o = old.get(n.id);
+      if (!o) return n;
+      Object.keys(o).forEach(k => { if (!(k in n)) delete o[k]; });
+      return Object.assign(o, n);
+    });
+    logs = next.logs; wheelQueue = next.queue; notes = next.notes; settings = next.settings;
+  }
+  function diffState(a, b){
+    const patch = {};
+    const put = (group, kind, value) => { (patch[group] || (patch[group] = {}))[kind] = value; };
+    const A = new Map(a.habits.map(h => [h.id, h])), B = new Map(b.habits.map(h => [h.id, h]));
+    const added = b.habits.filter(h => !A.has(h.id)), removed = a.habits.filter(h => !B.has(h.id)).map(h => h.id);
+    if (added.length) put('habits', 'add', added);
+    if (removed.length) put('habits', 'remove', removed);
+    const set = {};
+    B.forEach((h, id) => {
+      const prev = A.get(id);
+      if (!prev) return;
+      new Set(Object.keys(prev).concat(Object.keys(h))).forEach(k => {
+        if (JSON.stringify(prev[k]) !== JSON.stringify(h[k])) (set[id] || (set[id] = {}))[k] = h[k] === undefined ? null : h[k];
+      });
+    });
+    if (Object.keys(set).length) put('habits', 'set', set);
+
+    const logAdd = [], logRemove = [], noteSet = [], noteRemove = [];
+    new Set(Object.keys(a.logs).concat(Object.keys(b.logs))).forEach(id => {
+      if (!B.has(id)) return;
+      const was = a.logs[id] || [], now = b.logs[id] || [];
+      now.forEach(d => { if (was.indexOf(d) === -1) logAdd.push([id, d]); });
+      was.forEach(d => { if (now.indexOf(d) === -1) logRemove.push([id, d]); });
+    });
+    new Set(Object.keys(a.notes).concat(Object.keys(b.notes))).forEach(id => {
+      if (!B.has(id)) return;
+      const was = a.notes[id] || {}, now = b.notes[id] || {};
+      Object.keys(now).forEach(d => { if (now[d] !== was[d]) noteSet.push([id, d, now[d]]); });
+      Object.keys(was).forEach(d => { if (!(d in now)) noteRemove.push([id, d]); });
+    });
+    if (logAdd.length) put('logs', 'add', logAdd);
+    if (logRemove.length) put('logs', 'remove', logRemove);
+    if (noteSet.length) put('notes', 'set', noteSet);
+    if (noteRemove.length) put('notes', 'remove', noteRemove);
+    const qAdd = b.queue.filter(id => a.queue.indexOf(id) === -1), qRemove = a.queue.filter(id => b.queue.indexOf(id) === -1);
+    if (qAdd.length) put('queue', 'add', qAdd);
+    if (qRemove.length) put('queue', 'remove', qRemove);
+    const stable = o => JSON.stringify(Object.keys(o.catColors || {}).sort().map(k => [k, o.catColors[k]]));
+    if (stable(a.settings) !== stable(b.settings)) patch.settings = b.settings;
+    return Object.keys(patch).length ? patch : null;
+  }
+  // Те саме, що applyPatch() у backend/Code.gs — тримати узгодженими.
+  function applyPatch(state, patch){
+    const h = patch.habits || {}, gone = new Set(h.remove || []);
+    state.habits = state.habits.filter(x => !gone.has(x.id));
+    const byId = new Map(state.habits.map(x => [x.id, x]));
+    (h.add || []).forEach(x => { if (x && x.id && !byId.has(x.id)){ const copy = clone(x); state.habits.push(copy); byId.set(copy.id, copy); } });
+    Object.keys(h.set || {}).forEach(id => {
+      const target = byId.get(id);
+      if (!target) return;
+      Object.keys(h.set[id]).forEach(k => { if (k === 'id') return; if (h.set[id][k] === null) delete target[k]; else target[k] = h.set[id][k]; });
+    });
+    gone.forEach(id => { delete state.logs[id]; delete state.notes[id]; });
+    const logs_ = patch.logs || {};
+    (logs_.add || []).forEach(p => { if (!byId.has(p[0])) return; const l = state.logs[p[0]] || (state.logs[p[0]] = []); if (l.indexOf(p[1]) === -1){ l.push(p[1]); l.sort(); } });
+    (logs_.remove || []).forEach(p => { const l = state.logs[p[0]]; if (!l) return; const i = l.indexOf(p[1]); if (i !== -1) l.splice(i, 1); if (!l.length) delete state.logs[p[0]]; });
+    const q = patch.queue || {};
+    state.queue = state.queue.filter(id => byId.has(id) && (q.remove || []).indexOf(id) === -1);
+    (q.add || []).forEach(id => { if (byId.has(id) && state.queue.indexOf(id) === -1) state.queue.push(id); });
+    const n = patch.notes || {};
+    (n.set || []).forEach(p => { if (byId.has(p[0])) (state.notes[p[0]] || (state.notes[p[0]] = {}))[p[1]] = String(p[2]); });
+    (n.remove || []).forEach(p => { if (!state.notes[p[0]]) return; delete state.notes[p[0]][p[1]]; if (!Object.keys(state.notes[p[0]]).length) delete state.notes[p[0]]; });
+    if (patch.settings) state.settings = clone(patch.settings);
+    return state;
+  }
+  // Зміни відміток і черги (теж потрапляють у різницю і надсилаються через persist()).
   function applyOp(op){
     if (!op || !habits.some(h => h.id === op.id)) return;
     if (op.t === 'done'){
@@ -618,18 +722,21 @@
       else if (!op.v && i !== -1) wheelQueue.splice(i, 1);
     }
   }
-  function recordOp(op){ pendingOps.push(op); writeOps(); applyOp(op); }
+  function recordOp(op){ applyOp(op); }
   function queueSet(id, on, pos){ recordOp({ t: 'queue', id: id, v: on, pos: pos }); }
-  // Решта змін (назви, видалення, частота…) потребує свіжих даних: кажемо про це, а не мовчимо.
-  function blocked(){
-    if (!staleMode) return false;
-    showUndo(loadedOnce ? 'Зачекай секунду — оновлюю з Таблиці' : 'Зачекай: ще нема даних з Таблиці. Відмітки можна ставити вже зараз.', null);
-    return true;
+
+  // --- Ключ доступу ---
+  function accessKey(){ try { return localStorage.getItem(ACCESS_KEY) || ''; } catch(e){ return ''; } }
+  function apiUrl(){ const k = accessKey(); return SHEET_API_URL + (k ? '?token=' + encodeURIComponent(k) : ''); }
+  function askKey(){
+    const panel = document.getElementById('ht-key-panel');
+    if (panel) panel.style.display = 'block';
   }
+
   // --- Версія ---
   // Телефон може днями тримати стару сторінку (кеш браузера, відкрита вкладка). Порівнюємо свій
   // номер із тим, що зараз лежить на сервері. Номер — єдине джерело для підпису внизу.
-  const BUILD = 20;
+  const BUILD = 21;
   function showUpdate(n){
     const box = document.getElementById('ht-update'), btn = document.getElementById('ht-update-btn');
     if (!box || !btn) return;
@@ -657,28 +764,37 @@
     try { await loadState(); } finally { loadingNow = false; }
   }
 
-  async function persist(){
-    if (staleMode){ showSaveStatus('Дочекайся завантаження з Таблиці — запис поки заборонено', true); return false; }
+  // Записи йдуть по одному: наступний рахує різницю вже проти відповіді на попередній.
+  let saveChain = Promise.resolve(true);
+  function persist(){
+    writeCache();
+    if (staleMode) return Promise.resolve(false);   // надішлемо, щойно завантажимо свіжі дані
+    saveChain = saveChain.then(sendChanges, sendChanges);
+    return saveChain;
+  }
+  async function sendChanges(){
+    const sent = clone(currentState());
+    const patch = diffState(base, sent);
+    if (!patch){ setSaveError(false); return true; }
     showSaveStatus('Збереження в Google Таблицю…');
-    const seq = ++saveSeq;
-    const sent = pendingOps.length;
     try {
-      const res = await fetch(SHEET_API_URL, {
-        method: 'POST',
-        body: JSON.stringify({ habits: habits, logs: logs, queue: wheelQueue, settings: settings })
-      });
+      const res = await fetch(SHEET_API_URL, { method: 'POST', body: JSON.stringify({ patch: patch, token: accessKey() }) });
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      // при винятку в скрипті Apps Script відповідає 200 з HTML-сторінкою — це теж невдача
-      const reply = await res.json();
-      if (!reply || reply.error) throw new Error('bad reply');
-      pendingOps.splice(0, sent); writeOps();
-      writeCache();
+      const reply = await res.json();   // при винятку в скрипті прийде HTML — це теж невдача
+      if (reply && reply.error === 'unauthorized') askKey();
+      if (!reply || !reply.ok || !reply.state) throw new Error('bad reply');
+      const later = diffState(sent, currentState());        // зроблене, поки запит летів
+      base = normalizeState(reply.state);
+      const next = later ? applyPatch(clone(base), later) : clone(base);
+      const fromElsewhere = !!diffState(currentState(), next);   // прийшли зміни з іншого пристрою
+      adopt(next); writeCache(); writeLocalSettings();
+      setSaveError(false);
       showSaveStatus('Синхронізовано з Google Таблицею ✓');
-      if (seq === saveSeq) setSaveError(false);
+      if (fromElsewhere) render();
       return true;
     } catch(e){
       showSaveStatus('Помилка синхронізації з Таблицею', true);
-      if (seq === saveSeq) setSaveError(true);
+      setSaveError(true);
       return false;
     }
   }
@@ -686,43 +802,33 @@
   async function loadState(showSpinnerText){
     showSaveStatus(showSpinnerText || 'Завантаження з Google Таблиці…');
     try {
-      const res = await fetch(SHEET_API_URL, { method: 'GET' });
+      const res = await fetch(apiUrl(), { method: 'GET' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const parsed = await res.json();
-      const fresh = Array.isArray(parsed.habits) ? parsed.habits.map(normalizeHabit) : [];
+      if (parsed && parsed.error === 'unauthorized'){ askKey(); throw new Error('unauthorized'); }
+      // Старий скрипт зрозумів би патч як «звичок немає» і стер би їх — без api: 2 не пишемо.
+      if (!parsed || !(parsed.api >= 2)) throw new Error('old-backend');
+      const fresh = normalizeState(parsed);
       // Є копія зі звичками, а Таблиця раптом віддала порожній список — це схоже на збій,
       // а не на «усе видалено»; не засіваємо типовий набір і нічого не перезаписуємо.
-      if (!fresh.length && habits.length && !loadedOnce) throw new Error('empty-server');
-      habits = fresh;
-      logs = (parsed.logs && typeof parsed.logs === 'object') ? parsed.logs : {};
-      wheelQueue = Array.isArray(parsed.queue) ? parsed.queue.filter(id => habits.some(h => h.id === id)) : [];
-      // settings із Таблиці мають перевагу. Якщо бекенд їх не віддає (старий скрипт) — лишаємо
-      // локальні; якщо віддав порожні, а локально вибір є — він новіший і піде в Таблицю
-      // при першому записі.
-      if (parsed.settings && typeof parsed.settings === 'object'){
-        const srv = normalizeSettings(parsed.settings);
-        if (Object.keys(srv.catColors).length || !Object.keys(settings.catColors).length){ settings = srv; writeLocalSettings(); }
-      }
-      pendingOps.forEach(applyOp);
+      if (!fresh.habits.length && base.habits.length && !loadedOnce) throw new Error('empty-server');
+      const pending = diffState(base, currentState());   // ще не надіслане з цього пристрою
+      base = fresh;
+      adopt(pending ? applyPatch(clone(fresh), pending) : clone(fresh));
+      writeLocalSettings();
       loadedOnce = true;
       setStale(false);
       setSaveError(false);
-      if (!habits.length){
-        seedDefaults();
-        await persist();
-      } else if (pendingOps.length){
-        await persist();
-      } else {
-        showSaveStatus('Синхронізовано з Google Таблицею ✓');
-      }
-      writeCache();
+      if (!habits.length) seedDefaults();
+      showSaveStatus('Синхронізовано з Google Таблицею ✓');
+      await persist();   // надсилає відкладене (і типовий набір для порожньої Таблиці)
     } catch(e){
-      const emptyServer = e && e.message === 'empty-server';
-      showSaveStatus(emptyServer ? 'Таблиця повернула порожній список — дані не змінено' : 'Не вдалось звʼязатися з Google Таблицею — перевір SHEET_API_URL', true);
+      const why = e && e.message;
+      showSaveStatus(why === 'empty-server' ? 'Таблиця повернула порожній список — дані не змінено' : 'Не вдалось звʼязатися з Google Таблицею', true);
       if (!loadedOnce){
-        // Жодного разу не завантажили: лишаємо режим «лише перегляд», щоб порожній стан
-        // не перезаписав Таблицю при першій же дії.
-        setStale(true, emptyServer ? 'Таблиця повернула порожній список — дані не змінено. Меню ⋯ → «Оновити з Таблиці».' : 'Нема зв’язку з Таблицею. Відмітки й чергу збережу тут і надішлю, щойно з’явиться.', true);
+        setStale(true, why === 'unauthorized' ? 'Потрібен ключ доступу.'
+          : why === 'empty-server' ? 'Таблиця повернула порожній список — дані не змінено. Меню ⋯ → «Оновити з Таблиці».'
+          : 'Нема зв’язку з Таблицею. Зміни збережу тут і надішлю, щойно з’явиться.', true);
         if (!habits.length){
           const list = document.getElementById('ht-habits-list');
           if (list) list.innerHTML = '<div class="empty-state">Не вдалося завантажити звички. Відкрий меню ⋯ → «Оновити з Таблиці».</div>';
@@ -865,14 +971,12 @@
   function catColor(c){ return settings.catColors[c.name] || c.color; }
   function categoryColor(h){ const c = categoryOf(h); return c ? catColor(c) : NO_CATEGORY_COLOR; }
   function setCategoryColor(name, color){
-    if (blocked()) return;
     if (color) settings.catColors[name] = color; else delete settings.catColors[name];
     catPickerId = null;
     writeLocalSettings(); persist(); render();
   }
   function toggleCatPicker(id){ catPickerId = (catPickerId === id) ? null : id; freqPickerId = null; render(); }
   function setHabitCategory(id, name){
-    if (blocked()) return;
     const h = habits.find(x => x.id === id);
     if (!h) return;
     if (name) h.category = name; else delete h.category;   // null = знову автоматично
@@ -1193,7 +1297,6 @@
   // --- Швидкий вибір частоти (під рядком звички) ---
   const FREQ_PRESETS = [[1, 'щодня'], [3, 'раз на 3 дні'], [7, 'раз на тиждень'], [14, 'раз на 2 тижні'], [30, 'раз на місяць']];
   function setEveryDays(id, n){
-    if (blocked()) return;
     const h = habits.find(x => x.id === id);
     if (!h) return;
     if (n) h.everyDays = n; else delete h.everyDays;
@@ -1319,7 +1422,6 @@
       input.value = editDraft !== null ? editDraft : h.text;
       input.setAttribute('enterkeyhint', 'done'); input.setAttribute('aria-label', 'Назва звички');
       const save = () => {
-        if (blocked()) return;   // редактор лишається відкритим
         const v = input.value.replace(/\s*\n\s*/g, ' ').trim();
         if (v) h.text = v;
         editingId = null; editDraft = null; persist(); render();
@@ -1344,7 +1446,6 @@
       const btnRow = document.createElement('div'); btnRow.style.cssText = 'display:flex; gap:8px; margin-top:10px;';
       const yesBtn = document.createElement('button'); yesBtn.type = 'button'; yesBtn.className = 'spin-secondary-btn'; yesBtn.style.color = '#F0937A'; yesBtn.textContent = 'Так, видалити';
       yesBtn.onclick = () => {
-        if (blocked()) return;
         habits = habits.filter(x => x.id !== id);
         delete logs[id];
         wheelQueue = wheelQueue.filter(q => q !== id);
@@ -1470,7 +1571,6 @@
   }
 
   function addHabit(){
-    if (blocked()) return;
     const input = document.getElementById('ht-new-habit-input');
     if (!input) return;
     const v = input.value.trim();
@@ -1501,7 +1601,6 @@
   }
 
   function addHabitsBulk(){
-    if (blocked()) return;
     const ta = document.getElementById('ht-bulk-add-textarea');
     if (!ta) return;
     const parsed = parseBulkHabits(ta.value);
@@ -1593,7 +1692,6 @@
   }
 
   function bulkDeleteSelected(){
-    if (blocked()) return;
     const ids = Array.from(selectedIds).filter(id => habits.some(h => h.id === id));
     if (!ids.length) return;
     const doomed = new Set(ids);
@@ -1611,7 +1709,6 @@
   // Панель будується заново лише при зміні стану (відкрито / «інше…»), а не на кожен
   // дотик по звичці: інакше скидалось би число, яке вводять у полі «інше…».
   function applyFreqToSelected(n){
-    if (blocked()) return;
     let count = 0;
     habits.forEach(h => {
       if (!selectedIds.has(h.id)) return;
@@ -1724,7 +1821,7 @@
   }
   function setInWheel(id, inWheel, offerUndo){
     const h = habits.find(x => x.id === id);
-    if (!h || blocked()) return;
+    if (!h) return;
     h.wheel = !!inWheel;
     persist(); render();
     if (offerUndo) showUndo('«' + truncateLabel(h.text) + '» ' + (inWheel ? 'знову в барабані' : 'прибрано з барабана'), () => setInWheel(id, !inWheel, false));
@@ -1776,7 +1873,7 @@
   }
   function openResetPanel(){
     const panel = document.getElementById('ht-reset-panel');
-    if (!panel || blocked()) return;
+    if (!panel) return;
     closeResetPanel(); hideUndo();
     const size = historySize(logs);
     const el = (tag, cls, text) => { const x = document.createElement(tag); x.className = cls; if (text) x.textContent = text; return x; };
@@ -1799,7 +1896,6 @@
     panel.scrollIntoView({ block: 'nearest' });
   }
   function resetHistory(){
-    if (blocked()) return;
     const prev = readResetBackup();   // повторне скидання не повинно затерти попередню копію
     const backup = { at: todayStr(), logs: mergeLogs(prev && prev.logs, logs),
                      queue: Array.from(new Set(((prev && prev.queue) || []).concat(wheelQueue))) };
@@ -1816,7 +1912,7 @@
   }
   function restoreHistory(){
     const b = readResetBackup();
-    if (!b || blocked()) return;
+    if (!b) return;
     const alive = new Set(habits.map(h => h.id));
     const merged = mergeLogs(logs, b.logs);           // відмітки, зроблені після скидання, лишаються
     Object.keys(merged).forEach(id => { if (!alive.has(id)) delete merged[id]; });
@@ -1908,8 +2004,14 @@
   if ($('ht-undo-btn')) $('ht-undo-btn').onclick = () => { const fn = undoAction; hideUndo(); if (fn) fn(); };
   if ($('ht-undo-close')) $('ht-undo-close').onclick = () => hideUndo();
   if ($('ht-save-retry')) $('ht-save-retry').onclick = retrySave;
+  if ($('ht-key-save')) $('ht-key-save').onclick = () => {
+    const v = $('ht-key-input').value.trim();
+    if (!v) return;
+    try { localStorage.setItem(ACCESS_KEY, v); } catch(e){}
+    $('ht-key-input').value = ''; $('ht-key-panel').style.display = 'none';
+    reload();
+  };
   window.addEventListener('online', () => { if (saveFailed) retrySave(); });
-  window.addEventListener('beforeunload', (e) => { if (saveFailed){ e.preventDefault(); e.returnValue = ''; } });
   if ($('ht-add-habit-btn')) $('ht-add-habit-btn').onclick = addHabit;
   if ($('ht-new-habit-input')) $('ht-new-habit-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') addHabit(); });
   if ($('ht-bulk-add-toggle')) $('ht-bulk-add-toggle').onclick = () => setBulkAddOpen(!bulkAddOpen);
@@ -1957,15 +2059,25 @@
   };
   if ($('ht-sort-select')) $('ht-sort-select').addEventListener('change', renderListBar);
 
-  settings = readLocalSettings();
-  pendingOps = readOps();
+  // Ключ доступу з посилання виду …/#key=XXXX (частина після # на сервер не передається).
+  const fromLink = /[#&]key=([^&]+)/.exec(location.hash);
+  if (fromLink){
+    try { localStorage.setItem(ACCESS_KEY, decodeURIComponent(fromLink[1])); } catch(e){}
+    history.replaceState(null, '', location.pathname + location.search);
+  }
   // Спочатку одразу показуємо збережену копію (якщо є), потім у фоні беремо свіжі дані.
+  settings = readLocalSettings();
   const cached = readCache();
   if (cached){
-    habits = cached.habits.map(normalizeHabit);
-    logs = (cached.logs && typeof cached.logs === 'object') ? cached.logs : {};
-    wheelQueue = Array.isArray(cached.queue) ? cached.queue.filter(id => habits.some(h => h.id === id)) : [];
-    pendingOps.forEach(applyOp);
+    habits = cached.state.habits.map(normalizeHabit);
+    logs = cached.state.logs || {};
+    wheelQueue = cached.state.queue || [];
+    notes = cached.state.notes || {};
+    settings = normalizeSettings(cached.state.settings);
+    base = cached.base;
+    base.settings = normalizeSettings(base.settings);
+    // незавершені дії з попередньої версії
+    try { (JSON.parse(localStorage.getItem('ht-pending-v1')) || []).forEach(applyOp); localStorage.removeItem('ht-pending-v1'); } catch(e){}
     render();
   }
   setStale(true, 'Оновлюємо з Таблиці…');
