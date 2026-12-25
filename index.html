@@ -341,7 +341,7 @@
 
 #habit-tracker-root .tab { min-width: 0; padding: 0 2px; }
 #habit-tracker-root .add-list-btn { width: 100%; margin-top: 8px; }
-#habit-tracker-root #ht-select-convert:disabled { opacity: 0.45; }
+#habit-tracker-root #ht-select-convert:disabled, #habit-tracker-root #ht-select-freq-btn:disabled { opacity: 0.45; }
 
 @media (pointer: coarse) {
   #habit-tracker-root input, #habit-tracker-root textarea, #habit-tracker-root select { font-size: 16px !important; }
@@ -508,7 +508,7 @@
 
   <section id="ht-view-stats" role="tabpanel" style="display:none;"></section>
 
-  <div style="text-align:center; font-size:11px; color:var(--text-muted); opacity:0.7; margin-top:1.5rem;" id="ht-build">build v25</div>
+  <div style="text-align:center; font-size:11px; color:var(--text-muted); opacity:0.7; margin-top:1.5rem;" id="ht-build">build v26</div>
 </div>
 
 <script>
@@ -854,7 +854,7 @@
   // --- Версія ---
   // Телефон може днями тримати стару сторінку (кеш браузера, відкрита вкладка). Порівнюємо свій
   // номер із тим, що зараз лежить на сервері. Номер — єдине джерело для підпису внизу.
-  const BUILD = 25;
+  const BUILD = 26;
   function showUpdate(n){
     const box = document.getElementById('ht-update'), btn = document.getElementById('ht-update-btn');
     if (!box || !btn) return;
@@ -1064,6 +1064,7 @@
   // Переможець обирається індексом у масиві кандидатів — анімація барабана
   // від цього не залежить.
   function everyDaysOf(h){
+    if (isTask(h)) return null;   // у задачі everyDays: 1 — це не частота, а «на сьогодні»
     const n = Number(h && h.everyDays);
     return Number.isInteger(n) && n >= 1 ? n : null;
   }
@@ -1073,6 +1074,22 @@
   function isArchived(h){ const last = lastDoneDate(h.id); return !!h.archived || (!!h.once && !!last && last < todayStr()); }
   function isActive(h){ return !h.paused && !isArchived(h); }
   function isTask(h){ return !!h.once; }                  // звичайна задача: виконав один раз — і вона в архіві
+  // «На сьогодні»: зберігається в наявному полі everyDays, щоб не міняти Таблицю і скрипт.
+  // Тримається, доки задачу не виконано або позначку не знято, — незроблене не губиться.
+  function isUrgent(h){ return isTask(h) && Number(h.everyDays) === 1; }
+  function setUrgent(ids, on, quiet){
+    const changed = ids.filter(id => { const h = habits.find(x => x.id === id); return h && isTask(h) && isUrgent(h) !== on; });
+    const apply = v => changed.forEach(id => {
+      const h = habits.find(x => x.id === id);
+      if (!h || !isTask(h)) return;
+      if (v){ h.everyDays = 1; skippedToday.delete(id); } else delete h.everyDays;
+    });
+    if (!changed.length){ render(); return; }
+    apply(on); persist(); render();
+    if (quiet) return;
+    const one = changed.length === 1 ? habits.find(x => x.id === changed[0]) : null;
+    showUndo((one ? '«' + truncateLabel(one.text) + '» ' : 'Задач: ' + changed.length + ' — ') + (on ? 'на сьогодні' : 'вже не на сьогодні'), () => { apply(!on); persist(); render(); });
+  }
   function inList(h){ return isTask(h) === (listKind === 'tasks'); }
   // Тривалість: задана вручну або з назви («30 хвилин», «5 хв», «1h»).
   function autoMinutes(text){
@@ -1088,6 +1105,7 @@
 
   function dueInfo(h){
     if (!isActive(h)) return null;
+    if (isTask(h)) return isUrgent(h) && !lastDoneDate(h.id) ? { late: 0 } : null;
     const n = everyDaysOf(h);
     if (!n) return null;
     const last = lastDoneDate(h.id);
@@ -1268,7 +1286,8 @@
   function planParts(){
     const byId = new Map(habits.map(h => [h.id, h]));
     const queued = wheelQueue.map(id => byId.get(id)).filter(h => h && !isDoneToday(h.id)).reverse();
-    const due = habits.filter(h => !isDoneToday(h.id) && wheelQueue.indexOf(h.id) === -1 && !skippedToday.has(h.id) && dueInfo(h));
+    const due = habits.filter(h => !isDoneToday(h.id) && wheelQueue.indexOf(h.id) === -1 && !skippedToday.has(h.id) && dueInfo(h))
+      .sort((a, b) => isUrgent(b) - isUrgent(a));   // задачі «на сьогодні» — першими
     const done = habits.filter(h => isDoneToday(h.id));
     return { queued: queued, due: due, done: done };
   }
@@ -1297,7 +1316,8 @@
     const cat = categoryOf(h);
     if (cat) add(cat.name, '', catColor(cat));
     if (isTask(h)) add('задача');
-    if (kind === 'due') add('пора', 'sub-due');
+    if (isUrgent(h) && kind !== 'done') add('на сьогодні', 'sub-due');
+    else if (kind === 'due') add('пора', 'sub-due');
     if (kind === 'queued') add('з барабана');
     const min = extraMinutes(h); if (min) add(min + ' хв');
     const note = (notes[h.id] || {})[todayStr()]; if (note && kind === 'done') add('«' + note + '»');
@@ -1307,7 +1327,7 @@
       x.setAttribute('aria-label', kind === 'queued' ? 'Прибрати з обраного' : 'Не сьогодні'); x.title = x.getAttribute('aria-label');
       x.innerHTML = icon('x', 15);
       x.onclick = () => {
-        if (kind === 'due'){ notNow(h.id); return; }
+        if (kind === 'due'){ if (isUrgent(h)) setUrgent([h.id], false); else notNow(h.id); return; }
         const pos = wheelQueue.indexOf(h.id);
         queueSet(h.id, false); persist(); render();
         showUndo('«' + truncateLabel(h.text) + '» прибрано з обраного', () => { queueSet(h.id, true, pos); persist(); render(); });
@@ -1489,7 +1509,7 @@
     if (!h || isSpinning) return;
     const wrap = document.createElement('div'); wrap.className = 'spin-result';
     // назву вже видно в барабані — тут лише куди вона поділась
-    wrap.appendChild(document.createTextNode('Додано в «Обрано» нижче' + (dueInfo(h) ? ' · пора за частотою' : '')));
+    wrap.appendChild(document.createTextNode('Додано в «Обрано» нижче' + (isUrgent(h) ? ' · на сьогодні' : dueInfo(h) ? ' · пора за частотою' : '')));
     const actions = document.createElement('div'); actions.className = 'spin-result-actions';
     const again = document.createElement('button'); again.type = 'button'; again.className = 'ghost-btn'; again.textContent = 'Перекрутити';
     again.onclick = () => reroll(h.id);
@@ -1548,7 +1568,7 @@
       if (!h) return;
       before.push({ id: id, everyDays: h.everyDays, once: h.once });
       if (toTask){ h.once = true; delete h.everyDays; }
-      else { delete h.once; if (everyDays) h.everyDays = everyDays; }
+      else { delete h.once; if (everyDays) h.everyDays = everyDays; else delete h.everyDays; }
     });
     if (!before.length) return;
     // виконувалась раніше — як задача вона вже зроблена
@@ -1657,7 +1677,7 @@
     const add = (text, cls, color) => { const x = document.createElement('span'); x.textContent = text; if (cls) x.className = cls; if (color) x.style.color = color; sub.appendChild(x); };
     const cat = categoryOf(h);
     if (cat && !open) add(cat.name, 'sub-cat', catColor(cat));   // у розгорнутому рядку категорію показує плашка
-    if (dueInfo(h)) add('пора', 'sub-due');
+    if (dueInfo(h)) add(isTask(h) ? 'на сьогодні' : 'пора', 'sub-due');
     const every = everyDaysOf(h);
     if (every && !open) add(every === 1 ? 'щодня' : 'раз на ' + every + ' дн.');
     const lvl = neglectLevel(h);
@@ -1866,6 +1886,10 @@
       const every = everyDaysOf(h);
       chip('freq-chip' + (every || h.once ? '' : ' empty'), h.once ? 'задача' : every ? (every === 1 ? 'щодня' : 'раз на ' + every + ' дн.') : 'частота',
         () => { freqPickerId = (freqPickerId === id) ? null : id; freqCustom = false; catPickerId = null; minutesOpen = false; renderHabitsList(); });
+      if (isTask(h) && !isArchived(h) && !isDoneToday(id)){
+        const u = chip('freq-chip' + (isUrgent(h) ? '' : ' empty'), 'на сьогодні', () => setUrgent([id], !isUrgent(h), true));
+        u.setAttribute('aria-pressed', String(isUrgent(h)));
+      }
       const min = minutesOf(h), extra = extraMinutes(h);
       chip('freq-chip' + (min ? '' : ' empty'), extra ? extra + ' хв' : min ? 'час із назви' : 'тривалість', () => { minutesOpen = !minutesOpen; freqPickerId = null; catPickerId = null; renderHabitsList(); });
       const wheelChip = document.createElement('button'); wheelChip.type = 'button';
@@ -1971,7 +1995,7 @@
       statusView = 'active'; searchText = ''; document.getElementById('ht-search').value = '';
       openId = null; editingId = null; editDraft = null; confirmDeleteId = null; freqPickerId = null; catPickerId = null;
       selectMode = false; selectedIds.clear(); disarmBulkDelete(); bulkFreqOpen = false; bulkFreqCustom = false;
-      addOpen = false; bulkAddOpen = false; filterOpen = false; wizard = null; wizardBack = null;
+      addOpen = false; bulkAddOpen = false; filterOpen = false; newFreq = ''; wizard = null; wizardBack = null;
     }
     tab = name; saveView(); render();
   }
@@ -1982,8 +2006,8 @@
     set('ht-filter-panel', filterOpen);
     const tasks = listKind === 'tasks';
     set('ht-add-panel', addOpen || bulkAddOpen || (tasks && !selectMode));   // задачі дописують часто — поле завжди відкрите
-    set('ht-new-freq-label', !tasks);
-    const nf = document.getElementById('ht-new-freq'); if (nf) nf.style.display = tasks ? 'none' : '';
+    const fl = document.getElementById('ht-new-freq-label'); if (fl) fl.textContent = tasks ? 'Коли' : 'Як часто (можна не вказувати)';
+    const nf = document.getElementById('ht-new-freq'); if (nf) nf.setAttribute('aria-label', tasks ? 'Коли зробити нову задачу' : 'Як часто робити нову звичку');
     const al = document.getElementById('ht-add-list'); if (al) al.style.display = bulkAddOpen ? 'none' : '';
     const marked = !!catFilter || sortMode !== 'default' || statusView !== 'active';
     const f = document.getElementById('ht-filter-btn');
@@ -2004,7 +2028,7 @@
     const box = document.getElementById('ht-new-freq');
     if (!box) return;
     box.innerHTML = '';
-    [['', 'без частоти'], ['1', 'щодня'], ['3', 'раз на 3 дні'], ['7', 'раз на тиждень'], ['14', 'раз на 2 тижні'], ['30', 'раз на місяць']].forEach(o => {
+    (listKind === 'tasks' ? [['', 'будь-коли'], ['1', 'на сьогодні']] : [['', 'без частоти'], ['1', 'щодня'], ['3', 'раз на 3 дні'], ['7', 'раз на тиждень'], ['14', 'раз на 2 тижні'], ['30', 'раз на місяць']]).forEach(o => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'mini-opt' + (newFreq === o[0] ? ' on' : ''); b.textContent = o[1];
       b.setAttribute('aria-pressed', String(newFreq === o[0]));
       b.onclick = () => { newFreq = o[0]; renderNewFreq(); };
@@ -2013,7 +2037,8 @@
   }
   function newHabit(text){
     const h = { id: uid(), text: text, createdAt: todayStr(), wheel: true };
-    if (listKind === 'tasks') h.once = true; else if (newFreq) h.everyDays = Number(newFreq);
+    if (listKind === 'tasks') h.once = true;
+    if (newFreq) h.everyDays = Number(newFreq);
     return h;
   }
   function renderCatFilter(){
@@ -2134,7 +2159,7 @@
       if (open) items.forEach(put);
     };
     const todo = visible.filter(h => !h.paused && !isDoneToday(h.id));
-    group('Пора сьогодні', todo.filter(h => dueInfo(h)), true);
+    group(tasks ? 'На сьогодні' : 'Пора сьогодні', todo.filter(h => dueInfo(h)), true);
     group(tasks ? 'До виконання' : 'Решта', todo.filter(h => !dueInfo(h)), true);
     group('Виконано сьогодні', visible.filter(h => isDoneToday(h.id)), selectMode || doneOpen, selectMode ? null : () => { doneOpen = !doneOpen; renderHabitsList(); });
     group('На паузі', visible.filter(h => h.paused && !isDoneToday(h.id)), selectMode || pausedOpen, selectMode ? null : () => { pausedOpen = !pausedOpen; renderHabitsList(); });
@@ -2487,6 +2512,13 @@
     panel.querySelectorAll('[data-needs-selection]').forEach(b => { b.disabled = none; });
   }
 
+  function allUrgent(){ return selectedIds.size > 0 && Array.from(selectedIds).every(id => { const h = habits.find(x => x.id === id); return h && isUrgent(h); }); }
+  function urgentSelected(){
+    const ids = Array.from(selectedIds), on = !allUrgent();
+    if (!ids.length) return;
+    selectMode = false; selectedIds.clear(); disarmBulkDelete();
+    setUrgent(ids, on);
+  }
   function renderSelectBar(){
     const bar = document.getElementById('ht-select-bar');
     const toggle = document.getElementById('ht-select-mode-toggle');
@@ -2513,7 +2545,11 @@
     const conv = document.getElementById('ht-select-convert');
     if (conv){ conv.disabled = !n; conv.textContent = listKind === 'tasks' ? 'У звички' : 'У задачі'; }
     const freqBtn = document.getElementById('ht-select-freq-btn');
-    if (freqBtn) freqBtn.style.display = listKind === 'tasks' ? 'none' : '';
+    if (freqBtn){
+      const t = listKind === 'tasks';
+      freqBtn.textContent = !t ? 'Частота' : allUrgent() ? 'Не сьогодні' : 'На сьогодні';
+      freqBtn.disabled = t && !n;
+    }
     const delBtn = document.getElementById('ht-bulk-delete');
     if (delBtn){
       delBtn.disabled = !n;
@@ -2807,7 +2843,7 @@
   $('ht-select-convert').onclick = convertSelected;
   if ($('ht-select-cancel')) $('ht-select-cancel').onclick = () => setSelectMode(false);
   if ($('ht-select-all')) $('ht-select-all').onclick = toggleSelectAll;
-  if ($('ht-select-freq-btn')) $('ht-select-freq-btn').onclick = () => { bulkFreqOpen = !bulkFreqOpen; bulkFreqCustom = false; render(); };
+  if ($('ht-select-freq-btn')) $('ht-select-freq-btn').onclick = () => { if (listKind === 'tasks'){ urgentSelected(); return; } bulkFreqOpen = !bulkFreqOpen; bulkFreqCustom = false; render(); };
   if ($('ht-bulk-delete')) $('ht-bulk-delete').onclick = () => {
     if (!selectedIds.size) return;
     if (!bulkDeleteArmed){
