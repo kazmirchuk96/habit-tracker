@@ -339,6 +339,10 @@
 #habit-tracker-root .hist-day:disabled { opacity: 0.25; cursor: default; }
 #habit-tracker-root .hist-hint { font-size: 12px; color: var(--text-muted); margin-top: 6px; line-height: 1.4; }
 
+#habit-tracker-root .tab { min-width: 0; padding: 0 2px; }
+#habit-tracker-root .add-list-btn { width: 100%; margin-top: 8px; }
+#habit-tracker-root #ht-select-convert:disabled { opacity: 0.45; }
+
 @media (pointer: coarse) {
   #habit-tracker-root input, #habit-tracker-root textarea, #habit-tracker-root select { font-size: 16px !important; }
 }
@@ -390,6 +394,7 @@
   <nav class="tabs" role="tablist">
     <button type="button" class="tab" role="tab" id="ht-tab-today" data-tab="today">Сьогодні</button>
     <button type="button" class="tab" role="tab" id="ht-tab-habits" data-tab="habits">Звички</button>
+    <button type="button" class="tab" role="tab" id="ht-tab-tasks" data-tab="tasks">Задачі</button>
     <button type="button" class="tab" role="tab" id="ht-tab-stats" data-tab="stats">Огляд</button>
   </nav>
 
@@ -475,6 +480,7 @@
         <input type="text" id="ht-new-habit-input" placeholder="Нова звичка…" aria-label="Нова звичка" enterkeyhint="done">
         <button type="button" class="add-habit-btn" id="ht-add-habit-btn">Додати</button>
       </div>
+      <button type="button" class="ghost-btn add-list-btn" id="ht-add-list">Додати списком</button>
   <div class="bulk-add-panel" id="ht-bulk-add-panel" style="display:none;">
     <textarea id="ht-bulk-add-textarea" placeholder="Помити тарілку&#10;Прогулянка 30 хв&#10;Прочитати 10 сторінок" aria-label="Список звичок, по одній на рядок"></textarea>
     <div class="bulk-add-foot">
@@ -483,7 +489,7 @@
       <button type="button" class="add-habit-btn" id="ht-bulk-add-submit">Додати всі</button>
     </div>
   </div>
-      <div class="new-freq-label">Як часто</div>
+      <div class="new-freq-label" id="ht-new-freq-label">Як часто (можна не вказувати)</div>
       <div class="freq-picker" id="ht-new-freq" role="group" aria-label="Як часто робити нову звичку"></div>
     </div>
     <div id="ht-suggest"></div>
@@ -491,6 +497,7 @@
     <span class="select-bar-count" id="ht-select-count"></span>
     <button type="button" class="link-btn" id="ht-select-all">Вибрати всі</button>
     <button type="button" class="ghost-btn" id="ht-select-freq-btn">Частота</button>
+    <button type="button" class="ghost-btn" id="ht-select-convert">У задачі</button>
     <button type="button" class="ghost-btn" id="ht-select-cancel">Скасувати</button>
     <button type="button" class="danger-btn" id="ht-bulk-delete">Видалити</button>
   </div>
@@ -501,7 +508,7 @@
 
   <section id="ht-view-stats" role="tabpanel" style="display:none;"></section>
 
-  <div style="text-align:center; font-size:11px; color:var(--text-muted); opacity:0.7; margin-top:1.5rem;" id="ht-build">build v24</div>
+  <div style="text-align:center; font-size:11px; color:var(--text-muted); opacity:0.7; margin-top:1.5rem;" id="ht-build">build v25</div>
 </div>
 
 <script>
@@ -609,7 +616,10 @@
   let tab = 'today';        // today | habits | stats
   let statusView = 'active';
   let timeLimit = 0;        // «маю N хвилин» для барабана; 0 = будь-скільки
-  let newFreq = '1';        // частота нової звички: число днів, 'once' або ''
+  let newFreq = '';         // частота нової звички: число днів або '' — без частоти, доки не обрали самі
+  // «Звички» і «Задачі» — один і той самий екран списку, відрізняється лише вид записів.
+  let listKind = 'habits';  // habits | tasks
+  const catByKind = { habits: '', tasks: '' };
   let doneOpen = false, pausedOpen = false, planDoneOpen = false;
   let shownIds = [];        // що зараз видно у списку («Вибрати всі» діє лише на це)
   let histOffset = 0, histDay = null, remindOpen = false, minutesOpen = false;
@@ -844,7 +854,7 @@
   // --- Версія ---
   // Телефон може днями тримати стару сторінку (кеш браузера, відкрита вкладка). Порівнюємо свій
   // номер із тим, що зараз лежить на сервері. Номер — єдине джерело для підпису внизу.
-  const BUILD = 24;
+  const BUILD = 25;
   function showUpdate(n){
     const box = document.getElementById('ht-update'), btn = document.getElementById('ht-update-btn');
     if (!box || !btn) return;
@@ -1062,6 +1072,8 @@
   // Разова справа після виконання зникає наступного дня (в архів).
   function isArchived(h){ const last = lastDoneDate(h.id); return !!h.archived || (!!h.once && !!last && last < todayStr()); }
   function isActive(h){ return !h.paused && !isArchived(h); }
+  function isTask(h){ return !!h.once; }                  // звичайна задача: виконав один раз — і вона в архіві
+  function inList(h){ return isTask(h) === (listKind === 'tasks'); }
   // Тривалість: задана вручну або з назви («30 хвилин», «5 хв», «1h»).
   function autoMinutes(text){
     const t = String(text).toLowerCase();
@@ -1098,6 +1110,11 @@
     candidates.forEach((h, i) => { if (dueInfo(h)) pool.push(i); });
     if (!pool.length) pool = candidates.map((_, i) => i);
     const weights = pool.map(i => neglectWeight(candidates[i]));
+    // Нова задача мала б вагу 1 проти 8 у занедбаних звичок і майже не випадала б. Щоб задачі
+    // були нарівні, їхня вага — не менша за середню вагу звичок.
+    const own = weights.filter((_, k) => !isTask(candidates[pool[k]]));
+    const average = own.length ? own.reduce((a, b) => a + b, 0) / own.length : 1;
+    pool.forEach((i, k) => { if (isTask(candidates[i])) weights[k] = Math.max(weights[k], average); });
     let r = Math.random() * weights.reduce((a, b) => a + b, 0);
     for (let k = 0; k < pool.length; k++){
       r -= weights[k];
@@ -1279,6 +1296,7 @@
     const add = (t, cls, color) => { const x = document.createElement('span'); x.textContent = t; if (cls) x.className = cls; if (color) x.style.color = color; sub.appendChild(x); };
     const cat = categoryOf(h);
     if (cat) add(cat.name, '', catColor(cat));
+    if (isTask(h)) add('задача');
     if (kind === 'due') add('пора', 'sub-due');
     if (kind === 'queued') add('з барабана');
     const min = extraMinutes(h); if (min) add(min + ' хв');
@@ -1369,7 +1387,8 @@
       const unknown = timeLimit ? habits.filter(h => isActive(h) && h.wheel !== false && !minutesOf(h)).length : 0;
       const setMin = document.getElementById('ht-set-minutes');
       if (setMin){ setMin.style.display = unknown ? '' : 'none'; setMin.textContent = 'Без тривалості: ' + unknown + ' — задати'; }
-      label.textContent = candidates.length + ' ' + pluralUk(candidates.length, 'звичка', 'звички', 'звичок') + ' у барабані' +
+      const t = candidates.filter(isTask).length, n = candidates.length - t;
+      label.textContent = [n || !t ? n + ' ' + pluralUk(n, 'звичка', 'звички', 'звичок') : '', t ? t + ' ' + pluralUk(t, 'задача', 'задачі', 'задач') : ''].filter(Boolean).join(' і ') + ' у барабані' +
         (dueCount ? ' · пора: ' + dueCount : '');
     }
     const box = document.getElementById('ht-reel-box');
@@ -1383,10 +1402,10 @@
     const picked = lastPickedId && wheelQueue.indexOf(lastPickedId) !== -1 ? habits.find(h => h.id === lastPickedId) : null;
     if (spinBtn) spinBtn.disabled = !candidates.length;
     const message = !picked && !candidates.length && habits.length
-      ? (timeLimit ? 'Нема звичок на стільки часу. Обери більше або задай тривалість.'
+      ? (timeLimit ? 'Нема нічого на стільки часу. Обери більше або задай тривалість.'
           : habits.some(h => isWheelEligible(h) && wheelQueue.indexOf(h.id) !== -1)
           ? 'Усе вже обрано — виконай або очисти обране.'
-          : 'Нема з чого крутити — додай звичку на вкладці «Звички».')
+          : 'Нема з чого крутити — додай звичку або задачу.')
       : '';
     box.style.display = picked || message ? '' : 'none';
     box.classList.toggle('bare', !!message);
@@ -1482,7 +1501,7 @@
   function reroll(id){
     if (isSpinning) return;
     if (!habits.some(h => isWheelEligible(h) && h.id !== id && wheelQueue.indexOf(h.id) === -1 && !skippedToday.has(h.id))){
-      showUndo('Інших звичок у барабані немає', null); return;
+      showUndo('Більше в барабані нічого немає', null); return;
     }
     queueSet(id, false);
     lastPickedId = null; skipOnce = id;
@@ -1522,11 +1541,49 @@
 
   // --- Швидкий вибір частоти (під рядком звички) ---
   const FREQ_PRESETS = [[1, 'щодня'], [3, 'раз на 3 дні'], [7, 'раз на тиждень'], [14, 'раз на 2 тижні'], [30, 'раз на місяць']];
+  function convertKind(ids, toTask, everyDays){
+    const before = [];
+    ids.forEach(id => {
+      const h = habits.find(x => x.id === id);
+      if (!h) return;
+      before.push({ id: id, everyDays: h.everyDays, once: h.once });
+      if (toTask){ h.once = true; delete h.everyDays; }
+      else { delete h.once; if (everyDays) h.everyDays = everyDays; }
+    });
+    if (!before.length) return;
+    // виконувалась раніше — як задача вона вже зроблена
+    const finished = toTask ? before.filter(b => isArchived(habits.find(h => h.id === b.id))).length : 0;
+    openId = null; freqPickerId = null; freqCustom = false;
+    persist(); render();
+    showUndo('Перенесено в ' + (toTask ? 'задачі' : 'звички') + ': ' + before.length + (finished ? ' (уже виконані: ' + finished + ')' : ''), () => {
+      before.forEach(b => {
+        const h = habits.find(x => x.id === b.id);
+        if (!h) return;
+        ['everyDays', 'once'].forEach(k => { if (b[k]) h[k] = b[k]; else delete h[k]; });
+      });
+      persist(); render();
+    });
+  }
+  function convertSelected(){
+    const ids = Array.from(selectedIds);
+    if (!ids.length) return;
+    selectMode = false; selectedIds.clear(); bulkFreqOpen = false; bulkFreqCustom = false; disarmBulkDelete();
+    convertKind(ids, listKind === 'habits');
+  }
+  function repeatTask(id){
+    const h = habits.find(x => x.id === id);
+    if (!h) return;
+    const copy = { id: uid(), text: h.text, createdAt: todayStr(), wheel: h.wheel !== false, once: true };
+    ['category', 'minutes'].forEach(k => { if (h[k]) copy[k] = h[k]; });
+    habits.push(copy);
+    openId = null; statusView = 'active';
+    persist(); render();
+  }
   function setEveryDays(id, n){
     const h = habits.find(x => x.id === id);
     if (!h) return;
+    if (isTask(h)){ convertKind([id], false, n); return; }
     if (n) h.everyDays = n; else delete h.everyDays;
-    delete h.once;
     freqPickerId = null; freqCustom = false;
     persist(); render();
   }
@@ -1541,7 +1598,8 @@
     FREQ_PRESETS.forEach(pr => box.appendChild(opt(pr[1], cur === pr[0] ? 'on' : '', () => setEveryDays(h.id, pr[0]))));
     const customCur = cur && !FREQ_PRESETS.some(pr => pr[0] === cur);
     box.appendChild(opt(customCur ? 'раз на ' + cur + ' дн.' : 'інше…', (customCur || freqCustom) ? 'on' : '', () => { freqCustom = !freqCustom; render(); }));
-    box.appendChild(opt('разова', h.once ? 'on' : '', () => { delete h.everyDays; freqPickerId = null; setStatus(h.id, { once: !h.once }); }));
+    if (isTask(h)) box.appendChild(opt('звичка без частоти', '', () => setEveryDays(h.id, null)));
+    else box.appendChild(opt('зробити задачею', '', () => convertKind([h.id], true)));
     if (cur) box.appendChild(opt('без частоти', 'clear', () => setEveryDays(h.id, null)));
     if (freqCustom){
       const row = document.createElement('div'); row.className = 'freq-custom';
@@ -1603,14 +1661,16 @@
     const every = everyDaysOf(h);
     if (every && !open) add(every === 1 ? 'щодня' : 'раз на ' + every + ' дн.');
     const lvl = neglectLevel(h);
-    add(lastDoneLabel(h.id), lvl === 2 ? 'sub-hot' : lvl === 1 ? 'sub-warm' : '');
-    if (h.once && !open) add('разова');
+    const age = daysSince(h.createdAt), heat = lvl === 2 ? 'sub-hot' : lvl === 1 ? 'sub-warm' : '';
+    if (!isTask(h)) add(lastDoneLabel(h.id), heat);
+    else if (lastDoneDate(h.id)) add('виконано ' + lastDoneLabel(h.id));
+    else if (age !== null) add('додано ' + (age <= 0 ? 'сьогодні' : age === 1 ? 'учора' : age + ' дн. тому'), heat);
     const min = extraMinutes(h); if (min && !open) add(min + ' хв');
     if (h.paused) add('на паузі');
-    const st = streakLabel(h);
+    const st = isTask(h) ? '' : streakLabel(h);
     if (st) add(st);
     if (h.wheel === false && !open) add('не в барабані');
-    if (open){ const total = totalCount(h.id); add(total + ' ' + pluralUk(total, 'раз', 'рази', 'разів') + ' всього'); }
+    if (open && !isTask(h)){ const total = totalCount(h.id); add(total + ' ' + pluralUk(total, 'раз', 'рази', 'разів') + ' всього'); }
     return sub;
   }
   function toggleOpen(id){
@@ -1703,7 +1763,6 @@
     const apply = v => Object.keys(v).forEach(k => { if (v[k]) h[k] = true; else delete h[k]; });
     apply(patch);
     if (h.paused || h.archived) queueSet(id, false);
-    if (!message && patch.once && isArchived(h)) message = 'вже виконувалась — перенесено в архів';
     persist(); render();
     if (message) showUndo('«' + truncateLabel(h.text) + '» ' + message, () => {
       apply(Object.fromEntries(Object.keys(patch).map(k => [k, before[k]])));
@@ -1805,7 +1864,7 @@
       const chip = (cls, label, fn, aria) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip ' + cls; b.textContent = label; b.onclick = fn; if (aria) b.setAttribute('aria-label', aria); meta.appendChild(b); return b; };
       const catChip = buildCatChip(categoryOf(h), () => toggleCatPicker(id)); catChip.setAttribute('role', 'button'); catChip.tabIndex = 0; meta.appendChild(catChip);
       const every = everyDaysOf(h);
-      chip('freq-chip' + (every || h.once ? '' : ' empty'), h.once ? 'разова' : every ? (every === 1 ? 'щодня' : 'раз на ' + every + ' дн.') : 'частота',
+      chip('freq-chip' + (every || h.once ? '' : ' empty'), h.once ? 'задача' : every ? (every === 1 ? 'щодня' : 'раз на ' + every + ' дн.') : 'частота',
         () => { freqPickerId = (freqPickerId === id) ? null : id; freqCustom = false; catPickerId = null; minutesOpen = false; renderHabitsList(); });
       const min = minutesOf(h), extra = extraMinutes(h);
       chip('freq-chip' + (min ? '' : ' empty'), extra ? extra + ' хв' : min ? 'час із назви' : 'тривалість', () => { minutesOpen = !minutesOpen; freqPickerId = null; catPickerId = null; renderHabitsList(); });
@@ -1829,11 +1888,12 @@
         });
         more.appendChild(box);
       }
-      more.appendChild(buildHistory(h));
+      if (!isTask(h)) more.appendChild(buildHistory(h));
       const tools = document.createElement('div'); tools.className = 'habit-tools';
       const tool = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tool-btn'; b.textContent = label; b.onclick = fn; tools.appendChild(b); };
       tool('Редагувати', () => startEdit(id));
-      if (isArchived(h)) tool('Повернути з архіву', () => setStatus(id, { archived: false, once: false }, 'повернено з архіву'));
+      if (isTask(h) && lastDoneDate(id) && isArchived(h)) tool('Додати ще раз', () => repeatTask(id));
+      else if (isArchived(h)) tool('Повернути з архіву', () => setStatus(id, { archived: false }, 'повернено з архіву'));
       else {
         tool(h.paused ? 'Відновити' : 'На паузу', () => setStatus(id, { paused: !h.paused }, h.paused ? 'знову активна' : 'на паузі'));
         tool('В архів', () => setStatus(id, { archived: true }, 'в архіві'));
@@ -1849,7 +1909,7 @@
         const time = document.createElement('input'); time.type = 'time'; time.value = '19:00'; time.setAttribute('aria-label', 'Час нагадування');
         const add = document.createElement('button'); add.type = 'button'; add.className = 'tool-btn'; add.textContent = 'Додати в календар';
         add.onclick = () => { if (time.value) downloadReminder(h, time.value); };
-        const hint = document.createElement('div'); hint.className = 'stat-note'; hint.textContent = 'Нагадуватиме календар телефона (повтор за частотою звички), навіть коли трекер закритий.';
+        const hint = document.createElement('div'); hint.className = 'stat-note'; hint.textContent = 'Нагадуватиме календар телефона (звички повторюються за частотою), навіть коли трекер закритий.';
         box.appendChild(time); box.appendChild(add); box.appendChild(hint); more.appendChild(box);
       }
       body.appendChild(more);
@@ -1860,6 +1920,7 @@
   }
 
   function habitMatchesFilter(h){
+    if (!inList(h)) return false;
     if (searchText && String(h.text).toLowerCase().indexOf(searchText) === -1) return false;
     if (statusView === 'archived' ? !isArchived(h) : isArchived(h)) return false;
     if (statusView === 'paused' && !h.paused) return false;
@@ -1871,40 +1932,68 @@
   function loadView(){
     try {
       const v = JSON.parse(localStorage.getItem(VIEW_KEY)) || {};
-      if (['today', 'habits', 'stats'].indexOf(v.tab) !== -1) tab = v.tab;
+      if (['today', 'habits', 'tasks', 'stats'].indexOf(v.tab) !== -1) tab = v.tab;
       if (typeof v.sortMode === 'string') sortMode = v.sortMode;
-      if (typeof v.catFilter === 'string') catFilter = v.catFilter;
+      if (typeof v.catFilter === 'string') catByKind.habits = v.catFilter;
+      if (typeof v.catTasks === 'string') catByKind.tasks = v.catTasks;
+      if (tab === 'tasks') listKind = 'tasks';
+      catFilter = catByKind[listKind];
       if (typeof v.timeLimit === 'number') timeLimit = v.timeLimit;
       if (typeof v.hideDone === 'boolean') hideDoneToday = v.hideDone;
     } catch(e){}
   }
-  function saveView(){ try { localStorage.setItem(VIEW_KEY, JSON.stringify({ tab: tab, sortMode: sortMode, catFilter: catFilter, timeLimit: timeLimit, hideDone: hideDoneToday })); } catch(e){} }
+  function saveView(){ catByKind[listKind] = catFilter; try { localStorage.setItem(VIEW_KEY, JSON.stringify({ tab: tab, sortMode: sortMode, catFilter: catByKind.habits, catTasks: catByKind.tasks, timeLimit: timeLimit, hideDone: hideDoneToday })); } catch(e){} }
   function renderTabs(){
-    ['today', 'habits', 'stats'].forEach(name => {
-      const b = document.getElementById('ht-tab-' + name), v = document.getElementById('ht-view-' + name);
+    ['today', 'habits', 'tasks', 'stats'].forEach(name => {
+      const b = document.getElementById('ht-tab-' + name);
       if (b) b.setAttribute('aria-selected', String(tab === name));
-      if (v) v.style.display = tab === name ? '' : 'none';
     });
+    const view = tab === 'tasks' ? 'habits' : tab;
+    ['today', 'habits', 'stats'].forEach(name => { const v = document.getElementById('ht-view-' + name); if (v) v.style.display = view === name ? '' : 'none'; });
+    // підписи спільного екрана
+    const tasks = listKind === 'tasks', byId = id => document.getElementById(id);
+    byId('ht-search').placeholder = tasks ? 'Пошук задачі…' : 'Пошук звички…';
+    byId('ht-search').setAttribute('aria-label', tasks ? 'Пошук задачі' : 'Пошук звички');
+    byId('ht-new-habit-input').placeholder = tasks ? 'Нова задача…' : 'Нова звичка…';
+    byId('ht-new-habit-input').setAttribute('aria-label', tasks ? 'Нова задача' : 'Нова звичка');
+    byId('ht-bulk-add-textarea').placeholder = tasks ? 'Купити лампочку\nЗаписатись до лікаря\nВідправити посилку' : 'Помити тарілку\nПрогулянка 30 хв\nПрочитати 10 сторінок';
+    byId('ht-bulk-add-textarea').setAttribute('aria-label', (tasks ? 'Список задач' : 'Список звичок') + ', по одній на рядок');
+    byId('ht-status-filter').options[2].textContent = tasks ? 'Виконані й архів' : 'Архів';
     const hide = document.getElementById('ht-hide-done-toggle'), track = document.getElementById('ht-hide-done-track');
     if (hide) hide.setAttribute('aria-checked', String(hideDoneToday));
     if (track) track.classList.toggle('on', hideDoneToday);
     const sort = document.getElementById('ht-sort-select'); if (sort) sort.value = sortMode;
     const st = document.getElementById('ht-status-filter'); if (st) st.value = statusView;
   }
-  function setTab(name){ tab = name; saveView(); render(); }
+  function setTab(name){
+    if ((name === 'habits' || name === 'tasks') && name !== listKind){
+      catByKind[listKind] = catFilter; listKind = name; catFilter = catByKind[name];
+      statusView = 'active'; searchText = ''; document.getElementById('ht-search').value = '';
+      openId = null; editingId = null; editDraft = null; confirmDeleteId = null; freqPickerId = null; catPickerId = null;
+      selectMode = false; selectedIds.clear(); disarmBulkDelete(); bulkFreqOpen = false; bulkFreqCustom = false;
+      addOpen = false; bulkAddOpen = false; filterOpen = false; wizard = null; wizardBack = null;
+    }
+    tab = name; saveView(); render();
+  }
+  // Дії меню, що стосуються списку: лишаємось у поточному, а з інших вкладок ідемо у «Звички».
+  function goToList(){ if (tab !== 'habits' && tab !== 'tasks') setTab('habits'); }
   function renderListBar(){
     const set = (id, shown) => { const x = document.getElementById(id); if (x) x.style.display = shown ? 'block' : 'none'; };
     set('ht-filter-panel', filterOpen);
-    set('ht-add-panel', addOpen || bulkAddOpen);
+    const tasks = listKind === 'tasks';
+    set('ht-add-panel', addOpen || bulkAddOpen || (tasks && !selectMode));   // задачі дописують часто — поле завжди відкрите
+    set('ht-new-freq-label', !tasks);
+    const nf = document.getElementById('ht-new-freq'); if (nf) nf.style.display = tasks ? 'none' : '';
+    const al = document.getElementById('ht-add-list'); if (al) al.style.display = bulkAddOpen ? 'none' : '';
     const marked = !!catFilter || sortMode !== 'default' || statusView !== 'active';
     const f = document.getElementById('ht-filter-btn');
     if (f){ f.classList.toggle('open', filterOpen); f.classList.toggle('marked', marked); f.setAttribute('aria-expanded', String(filterOpen)); }
     const a = document.getElementById('ht-add-toggle');
-    if (a) a.setAttribute('aria-expanded', String(addOpen || bulkAddOpen));
+    if (a){ a.setAttribute('aria-expanded', String(addOpen || bulkAddOpen)); a.style.display = tasks ? 'none' : ''; }
     const note = document.getElementById('ht-filter-note');
     if (note){
       const parts = [];
-      if (statusView !== 'active') parts.push(statusView === 'paused' ? 'на паузі' : 'архів');
+      if (statusView !== 'active') parts.push(statusView === 'paused' ? 'на паузі' : tasks ? 'виконані й архів' : 'архів');
       if (catFilter) parts.push(catFilter === NO_CATEGORY_NAME ? 'без категорії' : catFilter);
       note.style.display = parts.length && !filterOpen ? 'block' : 'none';
       note.textContent = 'Показано лише: ' + parts.join(' · ');
@@ -1915,7 +2004,7 @@
     const box = document.getElementById('ht-new-freq');
     if (!box) return;
     box.innerHTML = '';
-    [['1', 'щодня'], ['3', 'раз на 3 дні'], ['7', 'раз на тиждень'], ['14', 'раз на 2 тижні'], ['30', 'раз на місяць'], ['once', 'разова'], ['', 'без частоти']].forEach(o => {
+    [['', 'без частоти'], ['1', 'щодня'], ['3', 'раз на 3 дні'], ['7', 'раз на тиждень'], ['14', 'раз на 2 тижні'], ['30', 'раз на місяць']].forEach(o => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'mini-opt' + (newFreq === o[0] ? ' on' : ''); b.textContent = o[1];
       b.setAttribute('aria-pressed', String(newFreq === o[0]));
       b.onclick = () => { newFreq = o[0]; renderNewFreq(); };
@@ -1924,13 +2013,13 @@
   }
   function newHabit(text){
     const h = { id: uid(), text: text, createdAt: todayStr(), wheel: true };
-    if (newFreq === 'once') h.once = true; else if (newFreq) h.everyDays = Number(newFreq);
+    if (listKind === 'tasks') h.once = true; else if (newFreq) h.everyDays = Number(newFreq);
     return h;
   }
   function renderCatFilter(){
     const sel = document.getElementById('ht-cat-filter');
     if (!sel) return;
-    const live = habits.filter(h => !isArchived(h));
+    const live = habits.filter(h => inList(h) && !isArchived(h));
     const counts = {}; let none = 0;
     live.forEach(h => { const c = categoryOf(h); if (c) counts[c.name] = (counts[c.name] || 0) + 1; else none++; });
     if (habits.length && catFilter && (catFilter === NO_CATEGORY_NAME ? !none : !counts[catFilter])) catFilter = '';
@@ -1955,14 +2044,15 @@
       if (kind === 'freq') return !everyDaysOf(h) && !h.once;
       if (kind === 'minutes') return h.wheel !== false && !minutesOf(h);
       const since = daysSince(lastDoneDate(h.id) || h.createdAt);
-      return since !== null && since >= STALE_DAYS;
+      return !isTask(h) && since !== null && since >= STALE_DAYS;
     });
   }
   function openWizard(kind){
-    wizardBack = tab === 'habits' ? null : tab;
-    wizard = kind; statusView = 'active'; searchText = '';
+    const back = tab === 'habits' ? null : tab;
+    setTab('habits');   // скидає стан списку, тож майстер вмикаємо після
+    wizardBack = back; wizard = kind; statusView = 'active'; searchText = '';
     const search = document.getElementById('ht-search'); if (search) search.value = '';
-    setTab('habits'); window.scrollTo(0, 0);
+    render(); window.scrollTo(0, 0);
   }
   function closeWizard(){
     const back = wizardBack; wizard = null; wizardBack = null;
@@ -1972,7 +2062,7 @@
     const box = document.getElementById('ht-suggest');
     if (!box) return;
     box.innerHTML = '';
-    if (statusView !== 'active' || searchText || selectMode) return;
+    if (listKind === 'tasks' || statusView !== 'active' || searchText || selectMode) return;
     const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text) x.textContent = text; return x; };
     const button = (label, fn, cls) => { const b = el('button', cls || 'tool-btn', label); b.type = 'button'; b.onclick = fn; return b; };
     if (wizard){
@@ -1989,7 +2079,7 @@
       if (wizard === 'freq'){
         [[1, 'щодня'], [3, 'раз на 3 дні'], [7, 'раз на тиждень'], [14, 'раз на 2 тижні'], [30, 'раз на місяць']].forEach(o =>
           row.appendChild(button(o[1], () => { h.everyDays = o[0]; persist(); render(); }, 'freq-opt')));
-        row.appendChild(button('разова', () => setStatus(h.id, { once: true }), 'freq-opt'));
+        row.appendChild(button('це задача', () => convertKind([h.id], true), 'freq-opt'));
       }
       if (wizard === 'minutes') [[5, '5 хв'], [15, '15 хв'], [30, '30 хв'], [60, '1 год']].forEach(o =>
         row.appendChild(button(o[1], () => { h.minutes = o[0]; persist(); render(); }, 'freq-opt')));
@@ -2018,18 +2108,19 @@
     const wrap = document.getElementById('ht-habits-list');
     if (!wrap) return;
     const title = document.getElementById('ht-list-title');
-    const activeCount = habits.filter(isActive).length;
-    if (title) title.textContent = 'Мої звички' + (habits.length ? ' · активних ' + activeCount + (activeCount > ACTIVE_HINT ? ' (варто ~' + ACTIVE_HINT + ')' : '') : '');
+    const tasks = listKind === 'tasks', mine = habits.filter(inList);
+    const activeCount = mine.filter(isActive).length;
+    if (title) title.textContent = tasks ? 'Мої задачі' + (activeCount ? ' · ' + activeCount : '') : 'Мої звички' + (mine.length ? ' · активних ' + activeCount + (activeCount > ACTIVE_HINT ? ' (варто ~' + ACTIVE_HINT + ')' : '') : '');
     wrap.innerHTML = '';
     shownIds = [];
     renderSuggest();
-    if (!habits.length){
-      wrap.innerHTML = '<div class="empty-state">Ще немає звичок. Натисни «+», щоб додати першу.</div>';
+    if (!mine.length){
+      wrap.innerHTML = '<div class="empty-state">' + (tasks ? 'Задач поки нема. Допиши вгорі — вони випадатимуть у барабані разом зі звичками.' : 'Ще немає звичок. Натисни «+», щоб додати першу.') + '</div>';
       return;
     }
     const visible = getSortedHabits().filter(habitMatchesFilter);
     if (!visible.length){
-      wrap.innerHTML = '<div class="empty-state">' + (searchText ? 'Нічого не знайдено.' : statusView === 'archived' ? 'Архів порожній.' : statusView === 'paused' ? 'На паузі нічого нема.' : 'Нема звичок за цим фільтром.') + '</div>';
+      wrap.innerHTML = '<div class="empty-state">' + (searchText ? 'Нічого не знайдено.' : statusView === 'archived' ? 'Архів порожній.' : statusView === 'paused' ? 'На паузі нічого нема.' : catFilter ? 'За цим фільтром нічого нема.' : tasks ? 'Усі задачі виконано.' : 'Активних звичок нема.') + '</div>';
       return;
     }
     const put = h => { const row = buildHabitRow(h); if (isDoneToday(h.id)) row.classList.add('done'); wrap.appendChild(row); shownIds.push(h.id); };
@@ -2044,7 +2135,7 @@
     };
     const todo = visible.filter(h => !h.paused && !isDoneToday(h.id));
     group('Пора сьогодні', todo.filter(h => dueInfo(h)), true);
-    group('Решта', todo.filter(h => !dueInfo(h)), true);
+    group(tasks ? 'До виконання' : 'Решта', todo.filter(h => !dueInfo(h)), true);
     group('Виконано сьогодні', visible.filter(h => isDoneToday(h.id)), selectMode || doneOpen, selectMode ? null : () => { doneOpen = !doneOpen; renderHabitsList(); });
     group('На паузі', visible.filter(h => h.paused && !isDoneToday(h.id)), selectMode || pausedOpen, selectMode ? null : () => { pausedOpen = !pausedOpen; renderHabitsList(); });
   }
@@ -2199,6 +2290,7 @@
     const v = input.value.trim();
     if (!v) return;
     habits.push(newHabit(v));
+    newFreq = '';   // частота стосується лише щойно доданої, а не всіх наступних
     input.value = '';
     persist(); render();
     input.focus();
@@ -2208,7 +2300,7 @@
   // Повертає { toAdd, dupes }: що додамо і що пропустили як дублікат
   // (дублікати шукаються і серед наявних звичок, і всередині самого списку).
   function parseBulkHabits(raw){
-    const existing = new Set(habits.map(h => String(h.text).trim().toLowerCase()));
+    const existing = new Set(habits.filter(h => !(isTask(h) && isArchived(h))).map(h => String(h.text).trim().toLowerCase()));
     const seen = new Set();
     const toAdd = [], dupes = [];
     String(raw == null ? '' : raw).split(/\r?\n/).forEach(line => {
@@ -2229,6 +2321,7 @@
     const parsed = parseBulkHabits(ta.value);
     if (!parsed.toAdd.length) return;
     parsed.toAdd.forEach(t => habits.push(newHabit(t)));
+    newFreq = '';
     ta.value = '';
     bulkAddOpen = false;
     persist(); render();
@@ -2246,10 +2339,10 @@
     }
     if (!hint) return;
     if (!ta.value.trim()){
-      hint.textContent = 'По одній звичці на рядок. Маркери «-», «•», «1.» прибираються автоматично.';
+      hint.textContent = 'По одній на рядок. Маркери «-», «•», «1.» прибираються автоматично.';
       return;
     }
-    let t = 'Буде додано ' + parsed.toAdd.length + ' ' + pluralUk(parsed.toAdd.length, 'звичку', 'звички', 'звичок');
+    let t = 'Буде додано ' + parsed.toAdd.length + ' ' + (listKind === 'tasks' ? pluralUk(parsed.toAdd.length, 'задачу', 'задачі', 'задач') : pluralUk(parsed.toAdd.length, 'звичку', 'звички', 'звичок'));
     if (parsed.dupes.length){
       t += ' · ' + parsed.dupes.length + ' ' + pluralUk(parsed.dupes.length, 'дублікат', 'дублікати', 'дублікатів') + ' пропущено';
     }
@@ -2417,6 +2510,10 @@
     }
     const allBtn = document.getElementById('ht-select-all');
     if (allBtn){ const vis = getVisibleHabits(); allBtn.textContent = (vis.length && vis.every(h => selectedIds.has(h.id))) ? 'Зняти всі' : 'Вибрати всі'; }
+    const conv = document.getElementById('ht-select-convert');
+    if (conv){ conv.disabled = !n; conv.textContent = listKind === 'tasks' ? 'У звички' : 'У задачі'; }
+    const freqBtn = document.getElementById('ht-select-freq-btn');
+    if (freqBtn) freqBtn.style.display = listKind === 'tasks' ? 'none' : '';
     const delBtn = document.getElementById('ht-bulk-delete');
     if (delBtn){
       delBtn.disabled = !n;
@@ -2555,6 +2652,7 @@
       if (t) t.textContent = 'Не вдалося зберегти копію на пристрої, тому історію НЕ стерто.';
       return;
     }
+    habits.forEach(h => { if (isTask(h) && lastDoneDate(h.id)) h.archived = true; });   // виконані задачі не оживають
     logs = {}; wheelQueue = [];
     closeResetPanel();
     persist(); render();
@@ -2604,10 +2702,10 @@
       content = JSON.stringify({ habits: habits, logs: logs, notes: notes, queue: wheelQueue, settings: settings }, null, 2);
       mime = 'application/json'; filename = 'habit-tracker.json';
     } else {
-      const rows = ['id,text,inWheel,totalCount,currentStreak,lastDone,createdAt,everyDays,category'];
+      const rows = ['id,text,inWheel,totalCount,currentStreak,lastDone,createdAt,everyDays,category,type'];
       habits.forEach(h => {
         const text = '"' + String(h.text).replace(/"/g, '""') + '"';
-        rows.push([h.id, text, h.wheel !== false ? 1 : 0, totalCount(h.id), currentStreak(h.id), lastDoneDate(h.id) || '', h.createdAt || '', everyDaysOf(h) || '', '"' + (categoryOf(h) ? categoryOf(h).name : '') + '"'].join(','));
+        rows.push([h.id, text, h.wheel !== false ? 1 : 0, totalCount(h.id), currentStreak(h.id), lastDoneDate(h.id) || '', h.createdAt || '', everyDaysOf(h) || '', '"' + (categoryOf(h) ? categoryOf(h).name : '') + '"', isTask(h) ? 'task' : 'habit'].join(','));
       });
       content = rows.join('\n'); mime = 'text/csv'; filename = 'habit-tracker.csv';
     }
@@ -2646,7 +2744,7 @@
   $('ht-menu-btn').onclick = (e) => { e.stopPropagation(); setMenu(!$('ht-menu-panel').classList.contains('open')); };
   document.addEventListener('click', closeMenu);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
-  ['today', 'habits', 'stats'].forEach(name => { $('ht-tab-' + name).onclick = () => setTab(name); });
+  ['today', 'habits', 'tasks', 'stats'].forEach(name => { $('ht-tab-' + name).onclick = () => setTab(name); });
   $('ht-view-stats').addEventListener('click', e => { const c = e.target.closest('[data-day]'); if (c){ heatDay = c.dataset.day; renderStats(); } });
   $('ht-status-filter').onchange = e => { statusView = e.target.value; selectedIds.clear(); disarmBulkDelete(); openId = null; render(); };
   $('ht-wizard-freq').onclick = () => openWizard('freq');
@@ -2685,7 +2783,17 @@
   window.addEventListener('online', () => { if (saveFailed) retrySave(); });
   if ($('ht-add-habit-btn')) $('ht-add-habit-btn').onclick = addHabit;
   if ($('ht-new-habit-input')) $('ht-new-habit-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') addHabit(); });
-  if ($('ht-bulk-add-toggle')) $('ht-bulk-add-toggle').onclick = () => { tab = 'habits'; saveView(); setBulkAddOpen(!bulkAddOpen); };
+  if ($('ht-bulk-add-toggle')) $('ht-bulk-add-toggle').onclick = () => { goToList(); setBulkAddOpen(!bulkAddOpen); };
+  $('ht-add-list').onclick = () => setBulkAddOpen(true);
+  // у поле для однієї вставили кілька рядків — це список
+  $('ht-new-habit-input').addEventListener('paste', e => {
+    const t = e.clipboardData ? e.clipboardData.getData('text') : '';
+    if (!/\n/.test(t.trim())) return;
+    e.preventDefault();
+    const ta = $('ht-bulk-add-textarea');
+    ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + t.trim();
+    setBulkAddOpen(true);
+  });
   if ($('ht-bulk-add-cancel')) $('ht-bulk-add-cancel').onclick = () => setBulkAddOpen(false);
   if ($('ht-bulk-add-submit')) $('ht-bulk-add-submit').onclick = addHabitsBulk;
   if ($('ht-bulk-add-textarea')){
@@ -2695,7 +2803,8 @@
       if (e.key === 'Escape') setBulkAddOpen(false);
     });
   }
-  if ($('ht-select-mode-toggle')) $('ht-select-mode-toggle').onclick = () => { if (!selectMode){ tab = 'habits'; saveView(); doneOpen = true; pausedOpen = true; } setSelectMode(!selectMode); };
+  if ($('ht-select-mode-toggle')) $('ht-select-mode-toggle').onclick = () => { if (!selectMode){ goToList(); doneOpen = true; pausedOpen = true; } setSelectMode(!selectMode); };
+  $('ht-select-convert').onclick = convertSelected;
   if ($('ht-select-cancel')) $('ht-select-cancel').onclick = () => setSelectMode(false);
   if ($('ht-select-all')) $('ht-select-all').onclick = toggleSelectAll;
   if ($('ht-select-freq-btn')) $('ht-select-freq-btn').onclick = () => { bulkFreqOpen = !bulkFreqOpen; bulkFreqCustom = false; render(); };
