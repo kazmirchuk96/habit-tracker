@@ -351,6 +351,27 @@
 #habit-tracker-root .hist-day:disabled { opacity: 0.25; cursor: default; }
 #habit-tracker-root .hist-hint { font-size: 12px; color: var(--text-muted); margin-top: 6px; line-height: 1.4; }
 
+#habit-tracker-root .plan-box .plan-row { flex-wrap: wrap; }
+#habit-tracker-root .plan-timer { color: #6EE7C0; margin: 0 -8px 0 -4px; }
+#habit-tracker-root .plan-timer.on { background: rgba(47,190,147,0.2); }
+#habit-tracker-root .timer-panel { flex: 0 0 100%; box-sizing: border-box; padding: 4px 4px 8px; }
+#habit-tracker-root .timer-set, #habit-tracker-root .timer-acts, #habit-tracker-root .timer-presets { display: flex; align-items: center; gap: 8px; }
+#habit-tracker-root .timer-panel .ghost-btn, #habit-tracker-root .timer-go { min-height: 44px; }
+#habit-tracker-root .timer-acts > button { flex: 1; padding: 0 6px; }
+#habit-tracker-root .timer-go { flex: 1; border: none; border-radius: 10px; padding: 0 12px; background: rgba(47,190,147,0.24); color: #8FF0CF; font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; }
+#habit-tracker-root .timer-step { width: 44px; padding: 0; font-size: 20px; flex-shrink: 0; }
+#habit-tracker-root .timer-val { min-width: 68px; text-align: center; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#habit-tracker-root .timer-presets { margin-top: 8px; gap: 6px; }
+#habit-tracker-root .timer-presets .mini-opt { flex: 1; min-width: 0; padding: 0; }
+#habit-tracker-root .timer-clock { text-align: center; font-size: 40px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+#habit-tracker-root .timer-clock.paused { color: var(--text-muted); }
+#habit-tracker-root .timer-clock.done { font-size: 24px; color: #6EE7C0; margin: 4px 0 10px; letter-spacing: 0; }
+#habit-tracker-root .timer-track { height: 5px; margin: 6px 0 12px; border-radius: 3px; background: rgba(47,190,147,0.18); overflow: hidden; }
+#habit-tracker-root .timer-track > div { height: 100%; width: 0; background: #2FBE93; }
+#habit-tracker-root .timer-hint { margin-top: 8px; text-align: center; font-size: 12.5px; color: var(--text-secondary); }
+#habit-tracker-root .timer-chip { min-height: 44px; padding: 0 14px; border: none; border-radius: 999px; background: rgba(47,190,147,0.18); color: #6EE7C0; font-size: 14px; font-weight: 600; font-family: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
+#habit-tracker-root .timer-chip.done { background: rgba(47,190,147,0.34); color: #D5FFF0; }
+
 #habit-tracker-root .tab { min-width: 0; padding: 0 2px; }
 #habit-tracker-root .add-list-btn { width: 100%; margin-top: 8px; }
 #habit-tracker-root #ht-select-convert:disabled, #habit-tracker-root #ht-select-freq-btn:disabled { opacity: 0.45; }
@@ -376,6 +397,7 @@
       <line x1="13" y1="28.5" x2="27" y2="28.5" stroke="#2FBE93" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
     </svg>
     <h1>Звички</h1>
+    <button type="button" class="timer-chip" id="ht-timer-chip" title="До таймера" style="display:none;"></button>
     <div class="menu-wrap">
       <button type="button" class="menu-btn" id="ht-menu-btn" title="Меню" aria-label="Меню" aria-haspopup="menu" aria-expanded="false">
         <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1.4" fill="currentColor"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/><circle cx="13" cy="8" r="1.4" fill="currentColor"/></svg>
@@ -520,7 +542,7 @@
 
   <section id="ht-view-stats" role="tabpanel" style="display:none;"></section>
 
-  <div style="text-align:center; font-size:11px; color:var(--text-muted); opacity:0.7; margin-top:1.5rem;" id="ht-build">build v27</div>
+  <div style="text-align:center; font-size:11px; color:var(--text-muted); opacity:0.7; margin-top:1.5rem;" id="ht-build">build v28</div>
 </div>
 
 <script>
@@ -535,6 +557,7 @@
     edit: '<path d="M10.5 2.5l3 3-7.8 7.8H2.7v-3z" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>',
     trash: '<path d="M3 4.5h10M6.2 4.5V3.2a1 1 0 0 1 1-1h1.6a1 1 0 0 1 1 1V4.5M5.3 4.5l.6 8.1a1 1 0 0 0 1 .9h2.2a1 1 0 0 0 1-.9l.6-8.1" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
     reel: '<path d="M3 3.5h10M3 12.5h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.55"/><rect x="1.8" y="6" width="12.4" height="4" rx="1.4" fill="currentColor"/>',
+    timer: '<path d="M6.3 1.6h3.4M8 1.6v2.2M12.2 4.6l.9-.9" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/><circle cx="8" cy="9" r="5.2" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M8 6.3V9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
     clock: '<circle cx="8" cy="8" r="5.7" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M8 4.9V8l2.2 1.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
     x: '<path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/>'
   };
@@ -868,7 +891,7 @@
   // --- Версія ---
   // Телефон може днями тримати стару сторінку (кеш браузера, відкрита вкладка). Порівнюємо свій
   // номер із тим, що зараз лежить на сервері. Номер — єдине джерело для підпису внизу.
-  const BUILD = 27;
+  const BUILD = 28;
   function showUpdate(n){
     const box = document.getElementById('ht-update'), btn = document.getElementById('ht-update-btn');
     if (!box || !btn) return;
@@ -1335,6 +1358,13 @@
     const min = extraMinutes(h); if (min) add(min + ' хв');
     const note = (notes[h.id] || {})[todayStr()]; if (note && kind === 'done') add('«' + note + '»');
     main.appendChild(text); if (sub.childNodes.length) main.appendChild(sub); row.appendChild(main);
+    if (kind === 'queued' && !(timer && !timer.goneAt && timer.id === h.id)){
+      const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'plan-x plan-timer' + (timerOpenId === h.id ? ' on' : '');
+      tb.setAttribute('aria-label', 'Таймер: ' + h.text); tb.title = 'Таймер'; tb.setAttribute('aria-expanded', String(timerOpenId === h.id));
+      tb.innerHTML = icon('timer', 19);
+      tb.onclick = () => toggleTimerPanel(h);
+      row.appendChild(tb);
+    }
     if (kind === 'queued' || kind === 'due'){
       const x = document.createElement('button'); x.type = 'button'; x.className = 'plan-x';
       x.setAttribute('aria-label', kind === 'queued' ? 'Прибрати з обраного' : 'Не сьогодні'); x.title = x.getAttribute('aria-label');
@@ -1352,6 +1382,8 @@
     doneBtn.innerHTML = icon('check', 18);
     doneBtn.onclick = () => toggleDoneToday(h.id);
     row.appendChild(doneBtn);
+    const panel = kind === 'queued' ? buildTimerPanel(h) : null;
+    if (panel) row.appendChild(panel);
     return row;
   }
   function renderPlan(){
@@ -1359,6 +1391,7 @@
     if (!list) return;
     wheelQueue = wheelQueue.filter(id => habits.some(h => h.id === id));
     const p = planParts();
+    syncTimerItem(p.queued);
     list.innerHTML = '';
     const group = (title, items, kind) => {
       if (!items.length) return;
@@ -1381,6 +1414,7 @@
     group('Обрано', p.queued, 'queued');
     group('Пора', p.due, 'due');
     group('Виконано', p.done, 'done');
+    paintTimer();
   }
   function renderTimeFilter(){
     const box = document.getElementById('ht-time-filter');
@@ -1392,6 +1426,256 @@
       b.onclick = () => { timeLimit = o[0]; saveView(); render(); };
       box.appendChild(b);
     });
+  }
+
+  // --- Таймер для «Обрано» ---
+  // Час рахує годинник (endsAt), а не звук. Звук — один WAV: стільки-то тиші, а в кінці дзвінок.
+  // Так його програє сама система: на iPhone сторінка із заблокованим екраном засинає, і
+  // setTimeout не спрацював би, а відтворення аудіо триває. Стан — лише на цьому пристрої.
+  const TIMER_KEY = 'ht-timer-v1', TIMER_MAX = 180, TIMER_KEEP = 10 * 60000;
+  let timer = null;          // { id, total, left, endsAt, state: 'run' | 'pause' | 'done', goneAt }
+  let timerMins = {};        // останній вибраний час для кожної справи
+  let timerOpenId = null, timerDraft = 30;
+  let timerAudio = null, timerUrl = '', timerQuiet = 0, timerSeekAt = 0;
+  const PAGE_TITLE = document.title;
+
+  const T_RATE = 8000;
+  let chimeBytes = null, silentMinute = null;
+  function muLaw(x){   // −1…1 → байт G.711: удвічі менше за 16-бітний PCM, без чутного шуму
+    let s = Math.max(-32635, Math.min(32635, Math.round(x * 32767)));
+    const sign = s < 0 ? 0x80 : 0; if (sign) s = -s;
+    s += 132;
+    let e = 7; for (let m = 0x4000; e > 0 && !(s & m); m >>= 1) e--;
+    return ~(sign | (e << 4) | ((s >> (e + 3)) & 0x0F)) & 0xFF;
+  }
+  // М'які дзвіночки: чотири ноти вгору, чотири рази з паузами, перший раз тихіше.
+  function buildChime(){
+    if (chimeBytes) return chimeBytes;
+    const len = 21 * T_RATE, mix = new Float32Array(len);
+    [0, 5, 10, 15].forEach((round, r) => {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        const from = Math.round((round + i * 0.32) * T_RATE), amp = [0.55, 0.8, 1, 1][r];
+        for (let k = 0; k < 4.2 * T_RATE && from + k < len; k++){
+          const t = k / T_RATE, w = 2 * Math.PI * f * t, attack = Math.min(1, t / 0.008);
+          mix[from + k] += amp * attack * (Math.exp(-t * 1.5) * Math.sin(w) + 0.35 * Math.exp(-t * 3) * Math.sin(2 * w) + 0.12 * Math.exp(-t * 7) * Math.sin(3 * w));
+        }
+      });
+    });
+    let peak = 0; for (let k = 0; k < len; k++) peak = Math.max(peak, Math.abs(mix[k]));
+    const fade = 0.3 * T_RATE;
+    chimeBytes = new Uint8Array(len);
+    for (let k = 0; k < len; k++) chimeBytes[k] = muLaw(mix[k] / peak * 0.85 * Math.min(1, (len - k) / fade));
+    return chimeBytes;
+  }
+  // seconds тиші, потім дзвінок — один WAV (30 хв ≈ 14 МБ)
+  function timerSound(seconds){
+    const chime = buildChime(), quiet = Math.max(0, Math.round(seconds * T_RATE)), size = quiet + chime.length;
+    if (!silentMinute) silentMinute = new Uint8Array(60 * T_RATE).fill(0xFF);
+    const head = new DataView(new ArrayBuffer(58));
+    const str = (at, s) => { for (let i = 0; i < s.length; i++) head.setUint8(at + i, s.charCodeAt(i)); };
+    str(0, 'RIFF'); head.setUint32(4, 50 + size + (size & 1), true); str(8, 'WAVEfmt '); head.setUint32(16, 18, true);
+    head.setUint16(20, 7, true); head.setUint16(22, 1, true); head.setUint32(24, T_RATE, true); head.setUint32(28, T_RATE, true);
+    head.setUint16(32, 1, true); head.setUint16(34, 8, true); head.setUint16(36, 0, true);
+    str(38, 'fact'); head.setUint32(42, 4, true); head.setUint32(46, size, true); str(50, 'data'); head.setUint32(54, size, true);
+    const parts = [head.buffer];
+    for (let left = quiet; left > 0; left -= silentMinute.length) parts.push(left >= silentMinute.length ? silentMinute : silentMinute.subarray(0, left));
+    parts.push(chime); if (size & 1) parts.push(new Uint8Array(1));
+    return new Blob(parts, { type: 'audio/wav' });
+  }
+
+  function saveTimer(){ try { localStorage.setItem(TIMER_KEY, JSON.stringify({ timer: timer, mins: timerMins })); } catch(e){} }
+  function loadTimer(){
+    let v = null; try { v = JSON.parse(localStorage.getItem(TIMER_KEY)); } catch(e){}
+    timerMins = (v && v.mins) || {}; timer = (v && v.timer) || null;
+    if (timer && timer.state !== 'pause' && Date.now() - timer.endsAt > 12 * 3600000) timer = null;
+  }
+  function timerLeft(){ return !timer ? 0 : timer.state === 'run' ? Math.max(0, (timer.endsAt - Date.now()) / 1000) : timer.state === 'pause' ? timer.left : 0; }
+  function fmtClock(sec){
+    const s = Math.ceil(sec), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+    return (h ? h + ':' + pad(m) : m) + ':' + pad(s % 60);
+  }
+  function hasSound(){ return !!(timerAudio && timerUrl); }
+  function playSafe(){
+    const p = timerAudio.play();
+    if (p) p.then(paintTimer).catch(e => { if (e && e.name === 'NotAllowedError'){ stopSound(); paintTimer(); } });
+  }
+  // Викликати з обробника дотику: iOS дозволяє почати звук лише тоді. Елемент один на всю сторінку.
+  function playSound(seconds){
+    if (!timerAudio){
+      timerAudio = new Audio();
+      timerAudio.addEventListener('timeupdate', tickTimer);   // у фоні таймери сторінки сповільнені
+      timerAudio.addEventListener('ended', stopSound);
+    }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch(e){}
+    if (timerUrl) URL.revokeObjectURL(timerUrl);
+    timerUrl = URL.createObjectURL(timerSound(seconds)); timerQuiet = seconds; timerSeekAt = Date.now();
+    timerAudio.src = timerUrl;
+    playSafe(); lockScreen();
+  }
+  function stopSound(){
+    if (!hasSound()) return;
+    timerAudio.pause(); timerAudio.removeAttribute('src'); timerAudio.load();
+    URL.revokeObjectURL(timerUrl); timerUrl = '';
+    lockScreen();
+  }
+  // Назва справи й кнопка паузи на заблокованому екрані
+  function lockScreen(){
+    const ms = navigator.mediaSession;
+    if (!ms) return;
+    try {
+      const h = timer && habits.find(x => x.id === timer.id), on = hasSound() && !!h;
+      ms.metadata = on && window.MediaMetadata ? new MediaMetadata({ title: h.text, artist: 'Таймер · ' + Math.round(timer.total / 60) + ' хв', artwork: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] }) : null;
+      ms.playbackState = !on ? 'none' : timer.state === 'pause' ? 'paused' : 'playing';
+      ms.setActionHandler('pause', on ? () => { if (timer && timer.state === 'done') stopSound(); else pauseTimer(); } : null);
+      ms.setActionHandler('play', on ? resumeTimer : null);
+    } catch(e){}
+  }
+  function startTimer(id, minutes, remember){
+    if (remember) timerMins[id] = minutes;
+    timer = { id: id, total: minutes * 60, left: minutes * 60, endsAt: Date.now() + minutes * 60000, state: 'run' };
+    timerOpenId = null;
+    playSound(timer.total); saveTimer(); renderPlan();
+  }
+  function pauseTimer(){
+    if (!timer || timer.state !== 'run') return;
+    timer.left = timerLeft(); timer.state = 'pause';
+    if (hasSound()) timerAudio.pause();
+    lockScreen(); saveTimer(); renderPlan();
+  }
+  function resumeTimer(){
+    if (!timer || timer.state !== 'pause') return;
+    timer.state = 'run'; timer.endsAt = Date.now() + timer.left * 1000;
+    if (hasSound() && Math.abs(timerQuiet - timerAudio.currentTime - timer.left) < 3){ playSafe(); lockScreen(); }
+    else playSound(timer.left);
+    saveTimer(); renderPlan();
+  }
+  function extendTimer(){
+    if (!timer) return;
+    if (timer.state === 'done'){ startTimer(timer.id, 5); return; }
+    const add = Math.min(300, TIMER_MAX * 60 - timerLeft());
+    if (add <= 0) return;
+    timer.total += add; timer.left += add;
+    if (timer.state === 'run'){ timer.endsAt += add * 1000; playSound(timerLeft()); }
+    saveTimer(); renderPlan();
+  }
+  function resetTimer(){
+    if (!timer) return;
+    const ask = timer.state !== 'done', back = Object.assign({}, timer, { left: timerLeft(), state: 'pause' });
+    timer = null; stopSound(); saveTimer(); renderPlan();
+    if (ask) showUndo('Таймер скинуто', () => { timer = back; resumeTimer(); });
+  }
+  function finishTimer(){
+    const late = Date.now() - timer.endsAt;
+    timer.state = 'done'; timer.left = 0;
+    if (hasSound() && (timerAudio.ended || (!timerAudio.paused && timerAudio.currentTime > timerQuiet - 2))) { /* дзвонить сам */ }
+    else if (late < 5 * 60000){   // звук перервали (дзвінок, інша програма) — дзвонимо зараз
+      if (hasSound()){ timerAudio.currentTime = timerQuiet; playSafe(); } else playSound(0);
+    } else stopSound();
+    lockScreen(); saveTimer(); renderPlan();
+  }
+  function tickTimer(){
+    if (!timer || timer.goneAt || timer.state !== 'run') return;
+    const left = timerLeft();
+    if (left <= 0){ finishTimer(); return; }
+    // звук тримається годинника: інакше дзвінок запізнився б після перерваного відтворення
+    if (hasSound() && !timerAudio.paused && !timerAudio.seeking && Date.now() - timerSeekAt > 5000 && Math.abs(timerQuiet - timerAudio.currentTime - left) > 1.5){
+      timerSeekAt = Date.now(); timerAudio.currentTime = Math.max(0, timerQuiet - left);
+    }
+    paintTimer();
+  }
+  // Щосекунди оновлюються лише цифри, без перемальовування списку
+  function paintTimer(){
+    const live = timer && !timer.goneAt, left = timerLeft(), text = !live ? '' : timer.state === 'done' ? 'Час вийшов' : fmtClock(left);
+    const clock = document.getElementById('ht-timer-clock'), bar = document.getElementById('ht-timer-bar'), hint = document.getElementById('ht-timer-hint');
+    if (clock && clock.textContent !== text) clock.textContent = text;
+    if (bar && live) bar.style.width = (timer.total ? Math.min(100, 100 * (1 - left / timer.total)) : 100) + '%';
+    if (hint) hint.style.display = live && timer.state === 'run' && !hasSound() ? '' : 'none';
+    const chip = document.getElementById('ht-timer-chip');
+    if (chip){
+      chip.style.display = live && tab !== 'today' ? '' : 'none';
+      const t = text + (live && timer.state === 'pause' ? ' · пауза' : '');
+      if (chip.textContent !== t){ chip.textContent = t; chip.classList.toggle('done', !!live && timer.state === 'done'); }
+    }
+    const h = live && habits.find(x => x.id === timer.id), title = h ? text + ' · ' + h.text : PAGE_TITLE;
+    if (document.title !== title) document.title = title;
+  }
+  // Справу виконали чи прибрали з «Обрано» — таймер стає на паузу; «Повернути» протягом 10 хв його поверне.
+  function syncTimerItem(queued){
+    if (!timer) return;
+    const gone = !queued.some(h => h.id === timer.id);
+    if (timer.goneAt && Date.now() - timer.goneAt > TIMER_KEEP) timer = null;
+    else if (gone && !timer.goneAt){
+      if (timer.state === 'done') timer = null;
+      else { timer.left = timerLeft(); timer.state = 'pause'; timer.goneAt = Date.now(); }
+      stopSound();
+    } else if (!gone && timer.goneAt) delete timer.goneAt;
+    else return;
+    saveTimer();
+  }
+  function minutesDefault(h){ return Math.max(1, Math.min(TIMER_MAX, timerMins[h.id] || minutesOf(h) || 30)); }
+  function toggleTimerPanel(h){
+    timerOpenId = timerOpenId === h.id ? null : h.id; timerDraft = minutesDefault(h);
+    renderPlan();
+  }
+  function buildTimerPanel(h){
+    const active = timer && !timer.goneAt && timer.id === h.id;
+    if (!active && timerOpenId !== h.id) return null;
+    const panel = document.createElement('div'); panel.className = 'timer-panel';
+    const line = cls => { const d = document.createElement('div'); d.className = cls; panel.appendChild(d); return d; };
+    const btn = (box, text, cls, fn, label) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; b.onclick = fn;
+      if (label) b.setAttribute('aria-label', label);
+      box.appendChild(b); return b;
+    };
+    if (active){
+      const done = timer.state === 'done', paused = timer.state === 'pause';
+      const clock = line('timer-clock' + (done ? ' done' : paused ? ' paused' : '')); clock.id = 'ht-timer-clock'; clock.setAttribute('role', done ? 'status' : 'timer');
+      if (!done){ const track = line('timer-track'), bar = document.createElement('div'); bar.id = 'ht-timer-bar'; track.appendChild(bar); }
+      const acts = line('timer-acts');
+      if (done){
+        btn(acts, 'Виконано', 'timer-go', () => toggleDoneToday(h.id));
+        btn(acts, 'Ще 5 хв', 'ghost-btn', extendTimer);
+        btn(acts, 'Закрити', 'ghost-btn', resetTimer, 'Вимкнути дзвінок і закрити таймер');
+      } else {
+        btn(acts, paused ? 'Продовжити' : 'Пауза', 'timer-go', paused ? resumeTimer : pauseTimer);
+        btn(acts, '+5 хв', 'ghost-btn', extendTimer, 'Додати 5 хвилин');
+        btn(acts, 'Скинути', 'ghost-btn', resetTimer, 'Скинути таймер');
+        const hint = line('timer-hint'); hint.id = 'ht-timer-hint'; hint.textContent = 'Торкнись екрана, щоб увімкнути дзвінок';
+      }
+      return panel;
+    }
+    const set = line('timer-set');
+    const step = dir => { timerDraft = Math.max(1, Math.min(TIMER_MAX, dir < 0 ? (timerDraft <= 5 ? timerDraft - 1 : Math.ceil(timerDraft / 5 - 1) * 5) : (timerDraft < 5 ? timerDraft + 1 : Math.floor(timerDraft / 5 + 1) * 5))); renderPlan(); };
+    btn(set, '−', 'ghost-btn timer-step', () => step(-1), 'Менше');
+    const val = document.createElement('div'); val.className = 'timer-val'; val.textContent = timerDraft + ' хв'; set.appendChild(val);
+    btn(set, '+', 'ghost-btn timer-step', () => step(1), 'Більше');
+    btn(set, 'Старт', 'timer-go', () => startTimer(h.id, timerDraft, true), 'Запустити таймер на ' + timerDraft + ' хв');
+    const pre = line('timer-presets');
+    [5, 10, 15, 30, 45, 60].forEach(n => {
+      const b = btn(pre, String(n), 'mini-opt' + (timerDraft === n ? ' on' : ''), () => { timerDraft = n; renderPlan(); }, n + ' хвилин');
+      b.setAttribute('aria-pressed', String(timerDraft === n));
+    });
+    const other = timer && !timer.goneAt && timer.state !== 'done' && habits.find(x => x.id === timer.id);
+    if (other) line('timer-hint').textContent = 'Таймер «' + truncateLabel(other.text) + '» зупиниться';
+    return panel;
+  }
+  function initTimer(){
+    loadTimer();
+    setInterval(tickTimer, 500);
+    document.getElementById('ht-timer-chip').onclick = () => {
+      if (timer && timer.state === 'done') stopSound();
+      setTab('today');
+      const c = document.getElementById('ht-timer-clock'); if (c) c.scrollIntoView({ block: 'center' });
+    };
+    // Після перезавантаження сторінки звук дозволено лише з дотику — вмикаємо з першого ж
+    document.addEventListener('click', () => { if (timer && !timer.goneAt && timer.state === 'run' && !hasSound() && timerLeft() > 0) playSound(timerLeft()); }, true);
+    const back = () => {
+      if (document.hidden) return;
+      tickTimer();
+      if (timer && timer.state === 'run' && hasSound() && timerAudio.paused){ timerSeekAt = Date.now(); timerAudio.currentTime = Math.max(0, timerQuiet - timerLeft()); playSafe(); }
+    };
+    document.addEventListener('visibilitychange', back); window.addEventListener('pageshow', back);
+    window.addEventListener('storage', e => { if (e.key === TIMER_KEY){ stopSound(); loadTimer(); renderPlan(); } });   // інша вкладка
   }
 
   // --- Slot reel (replaces the circular wheel) ---
@@ -2900,6 +3184,7 @@
     history.replaceState(null, '', location.pathname + location.search);
   }
   loadView();
+  initTimer();
   // Спочатку одразу показуємо збережену копію (якщо є), потім у фоні беремо свіжі дані.
   settings = readLocalSettings();
   const cached = readCache();
